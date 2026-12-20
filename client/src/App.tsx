@@ -16,16 +16,18 @@ import "./App.css";
 // Three.js is only fetched when the journey section mounts.
 const HelixLazy = lazy(() => import("./components/Helix3D"));
 import SettingsPanel from "./components/SettingsPanel";
+const SculptureViewer = lazy(() => import("./components/SculptureViewer"));
 import { useSettings } from "./hooks/useSettings";
 
 const N = WORLDS.length;
 
 interface JourneySectionProps {
   onOpenLightbox: (index: number) => void;
+  onSculptureClick?: (index: number) => void;
   settings?: { motion: boolean; bloom: boolean; quality: "auto" | "high" | "medium" | "low" };
 }
 
-function JourneySection({ onOpenLightbox, settings }: JourneySectionProps) {
+function JourneySection({ onOpenLightbox, onSculptureClick, settings }: JourneySectionProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [progress, setProgress] = useState(0);
@@ -204,7 +206,7 @@ function JourneySection({ onOpenLightbox, settings }: JourneySectionProps) {
             </div>
           ) : (
             <Suspense fallback={<div className="loading">Loading worlds…</div>}>
-              <HelixLazy onWorldChange={onHelixWorldChange} onFailure={onHelixFailure} settings={settings} />
+              <HelixLazy onWorldChange={onHelixWorldChange} onFailure={onHelixFailure} settings={settings} onSculptureClick={onSculptureClick} />
             </Suspense>
           )}
         </ErrorBoundary>
@@ -275,6 +277,7 @@ export default function App() {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [preloaderDone, setPreloaderDone] = useState(false);
   const [settings, patchSettings, resetSettings] = useSettings();
+  const [sculptureIndex, setSculptureIndex] = useState<number | null>(null);
 
   const openLightbox = useCallback((i: number) => setLightboxIndex(i), []);
   const closeLightbox = useCallback(() => setLightboxIndex(null), []);
@@ -339,7 +342,11 @@ export default function App() {
           </div>
         </section>
 
-        <JourneySection onOpenLightbox={openLightbox} settings={{ motion: settings.motion, bloom: settings.bloom, quality: settings.quality }} />
+        <JourneySection
+          onOpenLightbox={openLightbox}
+          onSculptureClick={setSculptureIndex}
+          settings={{ motion: settings.motion, bloom: settings.bloom, quality: settings.quality }}
+        />
 
         <section id="gallery" className="section gallery-section">
           <div className="section-head">
@@ -369,6 +376,16 @@ export default function App() {
       </main>
 
       <Footer />
+
+      {sculptureIndex !== null && (
+        <Suspense fallback={null}>
+          <SculptureViewer
+            worldIndex={sculptureIndex}
+            motion={settings.motion}
+            onClose={() => setSculptureIndex(null)}
+          />
+        </Suspense>
+      )}
 
       <SettingsPanel settings={settings} onPatch={patchSettings} onReset={resetSettings} />
       <AmbientTone enabled={settings.sound} />

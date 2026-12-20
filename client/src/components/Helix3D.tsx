@@ -16,6 +16,8 @@ import { ExtrudeGeometry } from "three/src/geometries/ExtrudeGeometry.js";
 import { MeshStandardMaterial } from "three/src/materials/MeshStandardMaterial.js";
 import { InstancedMesh } from "three/src/objects/InstancedMesh.js";
 import { Object3D } from "three/src/core/Object3D.js";
+import { Raycaster } from "three/src/core/Raycaster.js";
+import { Vector2 } from "three/src/math/Vector2.js";
 import { getGaneshaGeometry } from "./ganeshaModel";
 import { RingGeometry } from "three/src/geometries/RingGeometry.js";
 import { CylinderGeometry } from "three/src/geometries/CylinderGeometry.js";
@@ -42,6 +44,8 @@ interface Helix3DProps {
   onFailure?: () => void;
   /** Live settings. Read every frame; changes apply without remounting. */
   settings?: { motion: boolean; bloom: boolean; quality: "auto" | "high" | "medium" | "low" };
+  /** Fired when a sculpture is clicked (raycast against the InstancedMesh). */
+  onSculptureClick?: (worldIndex: number) => void;
 }
 
 const SETTINGS_DEFAULTS = { motion: true, bloom: true, quality: "auto" as const };
@@ -94,7 +98,11 @@ function glowScale(bloom: boolean): number {
   return bloom ? 1 : 0.35;
 }
 
-export default function Helix3D({ onWorldChange, onFailure, settings }: Helix3DProps) {
+export default function Helix3D({ onWorldChange, onFailure, settings, onSculptureClick }: Helix3DProps) {
+  const sculptClickRef = useRef(onSculptureClick);
+  useEffect(() => {
+    sculptClickRef.current = onSculptureClick;
+  }, [onSculptureClick]);
   const settingsRef = useRef(settings ?? SETTINGS_DEFAULTS);
   useEffect(() => {
     settingsRef.current = settings ?? SETTINGS_DEFAULTS;
@@ -281,6 +289,24 @@ export default function Helix3D({ onWorldChange, onFailure, settings }: Helix3DP
     sculptures.instanceMatrix.needsUpdate = true;
     if (sculptures.instanceColor) sculptures.instanceColor.needsUpdate = true;
     scene.add(sculptures);
+
+    // click a sculpture -> open the 3D viewer for that world
+    const raycaster = new Raycaster();
+    const ndc = new Vector2();
+    const onCanvasClick = (e: MouseEvent) => {
+      if (!sculptClickRef.current || !sculptures || !sculptures.visible) return;
+      const rect = canvas.getBoundingClientRect();
+      ndc.set(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObject(sculptures, false);
+      if (hits.length && hits[0].instanceId !== undefined) {
+        sculptClickRef.current(hits[0].instanceId);
+      }
+    };
+    canvas.addEventListener("click", onCanvasClick);
 
     const axisGeo = new CylinderGeometry(0.035, 0.035, CONFIG.DROP * (N - 1) + 30, 8, 1, true);
     const axisMat = new MeshBasicMaterial({
@@ -570,6 +596,7 @@ export default function Helix3D({ onWorldChange, onFailure, settings }: Helix3DP
       disposed = true;
       if (rafId !== null) cancelAnimationFrame(rafId);
       window.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("click", onCanvasClick);
       window.removeEventListener("resize", measure);
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("load", measure);
