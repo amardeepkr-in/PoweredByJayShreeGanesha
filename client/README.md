@@ -1,32 +1,23 @@
-# React + TypeScript + Vite
+# client — Mandala Engine
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19 + Vite + TypeScript rebuild of the site.
 
-Currently, two official plugins are available:
+## Commands
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+bun install
+bun run dev      # dev server
+bun run build    # build to client/dist (served by ../server)
+bun run lint
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Layout
+
+- `src/App.tsx` — root layout and state.
+- `src/components/` — `Preloader`, `Nav`, `Hero`, `SidesExplorer`, `About`, `FilmPlayer`, `HUD`, `RingCarousel`, `Lightbox`, `Helix3D`, `Footer`, `ErrorBoundary`.
+- `src/hooks/` — `useReducedMotion`, `useInView`.
+- `src/data/worlds.ts` — world and scene data.
+- `public/` — `favicon.svg`, `icons.svg`.
+- `index.html` — entry HTML with meta tags and noscript fallback.
+
+The Bun server in `../server` serves `client/dist` together with the root static pages.

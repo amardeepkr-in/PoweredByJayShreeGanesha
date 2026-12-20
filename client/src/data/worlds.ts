@@ -188,3 +188,35 @@ export const IMG = (id: number, size = "img") =>
 
 export const DETAIL = (id: number) =>
   `/assets/cutscene/detail-${String(id).padStart(2, "0")}.webp`;
+
+export type SideDir = "NW" | "N" | "NE" | "W" | "C" | "E" | "SW" | "S" | "SE";
+
+export interface SideDirInfo {
+  id: SideDir;
+  arrow: string;
+  label: string;
+}
+
+// Compass pad order: 3x3 grid, centre cell is the full frame.
+export const SIDE_DIRS: SideDirInfo[] = [
+  { id: "NW", arrow: "\u2196", label: "North-West" },
+  { id: "N", arrow: "\u2191", label: "North" },
+  { id: "NE", arrow: "\u2197", label: "North-East" },
+  { id: "W", arrow: "\u2190", label: "West" },
+  { id: "C", arrow: "\u25ce", label: "Full frame" },
+  { id: "E", arrow: "\u2192", label: "East" },
+  { id: "SW", arrow: "\u2199", label: "South-West" },
+  { id: "S", arrow: "\u2193", label: "South" },
+  { id: "SE", arrow: "\u2198", label: "South-East" },
+];
+
+// Orbit order used by auto-orbit, the tour and keyboard stepping.
+export const ORBIT_ORDER: SideDir[] = ["N", "NE", "E", "SE", "S", "SW", "W", "NW", "C"];
+
+export const sideLabel = (dir: SideDir): string =>
+  SIDE_DIRS.find((d) => d.id === dir)?.label ?? dir;
+
+export const sideSrc = (worldId: number, dir: SideDir): string =>
+  dir === "C"
+    ? IMG(worldId, "img")
+    : `/assets/sides/side-${String(worldId).padStart(2, "0")}-${dir}.webp`;

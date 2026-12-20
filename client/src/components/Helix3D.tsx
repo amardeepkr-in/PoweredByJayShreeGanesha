@@ -11,6 +11,8 @@ import { Points } from "three/src/objects/Points.js";
 import { MeshBasicMaterial } from "three/src/materials/MeshBasicMaterial.js";
 import { PointsMaterial } from "three/src/materials/PointsMaterial.js";
 import { PlaneGeometry } from "three/src/geometries/PlaneGeometry.js";
+import { Shape } from "three/src/extras/core/Shape.js";
+import { ExtrudeGeometry } from "three/src/geometries/ExtrudeGeometry.js";
 import { RingGeometry } from "three/src/geometries/RingGeometry.js";
 import { CylinderGeometry } from "three/src/geometries/CylinderGeometry.js";
 import { BufferGeometry } from "three/src/core/BufferGeometry.js";
@@ -32,6 +34,28 @@ import { WORLDS, IMG } from "../data/worlds";
 
 interface Helix3DProps {
   onWorldChange?: (index: number) => void;
+  /** Called when WebGL cannot start, so the caller can show a static fallback. */
+  onFailure?: () => void;
+  /** Live settings. Read every frame; changes apply without remounting. */
+  settings?: { motion: boolean; bloom: boolean; quality: "auto" | "high" | "medium" | "low" };
+}
+
+const SETTINGS_DEFAULTS = { motion: true, bloom: true, quality: "auto" as const };
+
+function roundedRectShape(w: number, h: number, r: number): Shape {
+  const s = new Shape();
+  const x = -w / 2;
+  const y = -h / 2;
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y);
+  s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r);
+  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h);
+  s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r);
+  s.quadraticCurveTo(x, y, x + r, y);
+  return s;
 }
 
 const CONFIG = {
@@ -49,14 +73,30 @@ const CONFIG = {
   MAX_PIXEL_RATIO: 2,
 };
 
-export default function Helix3D({ onWorldChange }: Helix3DProps) {
+const BG = 0x06050f;
+
+const QUALITY_CAP = {
+  high: 2,
+  medium: 1.5,
+  low: 1,
+  auto: 2,
+} as const;
+
+function capFor(quality: string): number {
+  return QUALITY_CAP[quality as keyof typeof QUALITY_CAP] ?? 2;
+}
+
+function glowScale(bloom: boolean): number {
+  return bloom ? 1 : 0.35;
+}
+
+export default function Helix3D({ onWorldChange, onFailure, settings }: Helix3DProps) {
+  const settingsRef = useRef(settings ?? SETTINGS_DEFAULTS);
+  useEffect(() => {
+    settingsRef.current = settings ?? SETTINGS_DEFAULTS;
+  }, [settings]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-
-  const reducedMotion = useRef(
-    typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -64,47 +104,75 @@ export default function Helix3D({ onWorldChange }: Helix3DProps) {
     if (!canvas || !container) return;
 
     let disposed = false;
-    let animationFrameId: number | null = null;
+    let rafId: number | null = null;
+    let renderer: WebGLRenderer | null = null;
     const N = WORLDS.length;
     const STEP = (Math.PI * 2 * CONFIG.TURNS) / (N - 1);
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const width = canvas.clientWidth || container.clientWidth || 1;
+    const height = canvas.clientHeight || container.clientHeight || 1;
 
-    // Scene
     const scene = new Scene();
-    scene.background = new Color(0x06050f);
-    scene.fog = new FogExp2(0x06050f, 0.011);
+    scene.background = new Color(BG);
+    scene.fog = new FogExp2(BG, 0.011);
 
-    // Camera
-    const camera = new PerspectiveCamera(
-      CONFIG.FOV,
-      canvas.clientWidth / canvas.clientHeight,
-      CONFIG.NEAR,
-      CONFIG.FAR
-    );
+    const camera = new PerspectiveCamera(CONFIG.FOV, width / height, CONFIG.NEAR, CONFIG.FAR);
 
-    // Renderer
-    const renderer = new WebGLRenderer({
-      canvas,
-      antialias: true,
-      alpha: false,
-      powerPreference: "high-performance",
-    });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, CONFIG.MAX_PIXEL_RATIO));
-    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-    renderer.outputColorSpace = SRGBColorSpace;
-    renderer.toneMapping = ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    try {
+      renderer = new WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: false,
+        powerPreference: "high-performance",
+      });
+    } catch (error) {
+      console.warn("WebGL unavailable, using static fallback:", error);
+      renderer = null;
+      onFailure?.();
+      return;
+    }
 
-    // Lights
+    const r = renderer;
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, capFor(settingsRef.current.quality)));
+    r.setSize(width, height, false);
+    r.outputColorSpace = SRGBColorSpace;
+    r.toneMapping = ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.1;
+
     scene.add(new AmbientLight(0x404040, 0.6));
     const dir = new DirectionalLight(0xffffff, 0.8);
     dir.position.set(10, 10, 10);
     scene.add(dir);
 
-    // Planes
     const planes: Mesh[] = [];
+    const frames: Mesh[] = [];
     const halos: Mesh[] = [];
     const worldLights: PointLight[] = [];
     const textures: (Texture | null)[] = new Array(N).fill(null);
+    const geometrySet = new Set<BufferGeometry>();
+    const materialSet = new Set<MeshBasicMaterial | PointsMaterial>();
+
+    // One shared beveled 3D frame geometry for all twelve worlds — never duplicated.
+    const FW = CONFIG.PLANE_W + 0.68;
+    const FH = CONFIG.PLANE_H + 0.68;
+    const frameGeo = new ExtrudeGeometry(roundedRectShape(FW, FH, 0.67), {
+      depth: 0.26,
+      bevelEnabled: true,
+      bevelThickness: 0.11,
+      bevelSize: 0.11,
+      bevelSegments: 3,
+      curveSegments: 8,
+    });
+    geometrySet.add(frameGeo);
+    const frameBaseMat = new MeshBasicMaterial({
+      color: 0xffd98a,
+      transparent: true,
+      opacity: 0,
+      side: DoubleSide,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    });
+    materialSet.add(frameBaseMat);
 
     WORLDS.forEach((w, i) => {
       const a = -i * STEP;
@@ -112,7 +180,8 @@ export default function Helix3D({ onWorldChange }: Helix3DProps) {
       const z = Math.sin(a) * CONFIG.RADIUS;
       const y = -i * CONFIG.DROP;
 
-      const mat = new MeshBasicMaterial({
+      const planeGeo = new PlaneGeometry(CONFIG.PLANE_W, CONFIG.PLANE_H);
+      const planeMat = new MeshBasicMaterial({
         color: 0xffffff,
         transparent: true,
         opacity: 0,
@@ -120,29 +189,39 @@ export default function Helix3D({ onWorldChange }: Helix3DProps) {
         depthWrite: false,
         fog: true,
       });
+      geometrySet.add(planeGeo);
+      materialSet.add(planeMat);
 
-      const mesh = new Mesh(
-        new PlaneGeometry(CONFIG.PLANE_W, CONFIG.PLANE_H),
-        mat
-      );
+      const mesh = new Mesh(planeGeo, planeMat);
       mesh.position.set(x, y, z);
       mesh.lookAt(x * 2, y, z * 2);
       mesh.userData = { worldIndex: i, accent: w.accent };
       scene.add(mesh);
       planes.push(mesh);
 
-      // Halo ring
-      const halo = new Mesh(
-        new RingGeometry(5.4, 5.5, 96),
-        new MeshBasicMaterial({
-          color: new Color(w.accent),
-          transparent: true,
-          opacity: 0,
-          side: DoubleSide,
-          depthWrite: false,
-          blending: AdditiveBlending,
-        })
-      );
+      // beveled 3D frame slab behind each world, tinted to the world accent
+      const frame = new Mesh(frameGeo, frameBaseMat.clone());
+      (frame.material as MeshBasicMaterial).color.set(w.accent);
+      materialSet.add(frame.material as MeshBasicMaterial);
+      frame.position.copy(mesh.position);
+      frame.quaternion.copy(mesh.quaternion);
+      frame.translateZ(-0.24);
+      frame.userData = { worldIndex: i };
+      scene.add(frame);
+      frames.push(frame);
+
+      const haloGeo = new RingGeometry(5.4, 5.5, 96);
+      const haloMat = new MeshBasicMaterial({
+        color: new Color(w.accent),
+        transparent: true,
+        opacity: 0,
+        side: DoubleSide,
+        depthWrite: false,
+        blending: AdditiveBlending,
+      });
+      geometrySet.add(haloGeo);
+      materialSet.add(haloMat);
+      const halo = new Mesh(haloGeo, haloMat);
       halo.position.copy(mesh.position);
       halo.quaternion.copy(mesh.quaternion);
       halo.translateZ(-0.06);
@@ -150,7 +229,6 @@ export default function Helix3D({ onWorldChange }: Helix3DProps) {
       scene.add(halo);
       halos.push(halo);
 
-      // Point light
       const pl = new PointLight(w.accent, 0, 25, 2);
       pl.position.set(x, y, z);
       pl.userData = { worldIndex: i };
@@ -158,15 +236,7 @@ export default function Helix3D({ onWorldChange }: Helix3DProps) {
       worldLights.push(pl);
     });
 
-    // Central axis
-    const axisGeo = new CylinderGeometry(
-      0.035,
-      0.035,
-      CONFIG.DROP * (N - 1) + 30,
-      8,
-      1,
-      true
-    );
+    const axisGeo = new CylinderGeometry(0.035, 0.035, CONFIG.DROP * (N - 1) + 30, 8, 1, true);
     const axisMat = new MeshBasicMaterial({
       color: 0xffd98a,
       transparent: true,
@@ -175,35 +245,40 @@ export default function Helix3D({ onWorldChange }: Helix3DProps) {
       depthWrite: false,
       fog: false,
     });
+    geometrySet.add(axisGeo);
+    materialSet.add(axisMat);
     const axis = new Mesh(axisGeo, axisMat);
     axis.position.y = -(CONFIG.DROP * (N - 1)) / 2 + 8;
     scene.add(axis);
 
-    // Particles (motes)
-    function makeMotes(count: number, radius: number, size: number, colorA: number, colorB: number, yBase: number) {
+    function makeMotes(
+      count: number,
+      radius: number,
+      size: number,
+      colorA: number,
+      colorB: number,
+      yBase: number
+    ): Points {
       const geo = new BufferGeometry();
       const pos = new Float32Array(count * 3);
       const col = new Float32Array(count * 3);
-      const sizes = new Float32Array(count);
       const cA = new Color(colorA);
       const cB = new Color(colorB);
       for (let i = 0; i < count; i++) {
         const a = Math.random() * Math.PI * 2;
-        const r = radius * (0.82 + Math.random() * 0.36);
+        const rr = radius * (0.82 + Math.random() * 0.36);
         const y = yBase - Math.random() * CONFIG.DROP * (N - 1);
-        pos[i * 3] = Math.cos(a) * r;
+        pos[i * 3] = Math.cos(a) * rr;
         pos[i * 3 + 1] = y;
-        pos[i * 3 + 2] = Math.sin(a) * r;
+        pos[i * 3 + 2] = Math.sin(a) * rr;
         const c = cA.clone().lerp(cB, Math.random());
         const b = 0.4 + Math.random() * 0.6;
         col[i * 3] = c.r * b;
         col[i * 3 + 1] = c.g * b;
         col[i * 3 + 2] = c.b * b;
-        sizes[i] = size * (0.5 + Math.random() * 0.5);
       }
       geo.setAttribute("position", new BufferAttribute(pos, 3));
       geo.setAttribute("color", new BufferAttribute(col, 3));
-      geo.setAttribute("size", new BufferAttribute(sizes, 1));
       const mat = new PointsMaterial({
         size,
         vertexColors: true,
@@ -214,6 +289,8 @@ export default function Helix3D({ onWorldChange }: Helix3DProps) {
         sizeAttenuation: true,
         fog: false,
       });
+      geometrySet.add(geo);
+      materialSet.add(mat);
       return new Points(geo, mat);
     }
 
@@ -221,17 +298,22 @@ export default function Helix3D({ onWorldChange }: Helix3DProps) {
     const motesB = makeMotes(900, CONFIG.RADIUS + 8.5, 0.1, 0x2ec4a6, 0x8a7cff, 6);
     scene.add(motesA, motesB);
 
-    // Texture loading (lazy)
+    let texturesLoaded = false;
     const loader = new TextureLoader();
     WORLDS.forEach((w, i) => {
       loader.load(
         IMG(w.id, "img"),
         (tex) => {
+          if (disposed) {
+            tex.dispose();
+            return;
+          }
           tex.colorSpace = SRGBColorSpace;
-          tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4);
+          tex.anisotropy = Math.min(8, r.capabilities.getMaxAnisotropy() || 4);
           tex.minFilter = LinearMipmapLinearFilter;
           tex.generateMipmaps = true;
           textures[i] = tex;
+          texturesLoaded = true;
         },
         undefined,
         () => {
@@ -240,7 +322,7 @@ export default function Helix3D({ onWorldChange }: Helix3DProps) {
       );
     });
 
-    // Pointer parallax
+    // Pointer parallax.
     const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
     const onPointerMove = (e: PointerEvent) => {
       pointer.tx = (e.clientX / window.innerWidth - 0.5) * 2;
@@ -248,34 +330,62 @@ export default function Helix3D({ onWorldChange }: Helix3DProps) {
     };
     window.addEventListener("pointermove", onPointerMove, { passive: true });
 
-    // Scroll state
-    let scrollY = window.scrollY;
-    const onScroll = () => {
-      scrollY = window.scrollY;
+    // Cached journey measurement: recomputed on resize/layout changes, not per frame.
+    const journeyEl = document.getElementById("journey");
+    const metrics = { top: 0, range: 1, limit: 1 };
+    const measure = () => {
+      if (!journeyEl) {
+        metrics.top = 0;
+        metrics.range = 1;
+      } else {
+        metrics.top = journeyEl.offsetTop;
+        metrics.range = Math.max(1, journeyEl.offsetHeight - window.innerHeight);
+      }
+      metrics.limit = metrics.top + metrics.range;
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
+    measure();
+    window.addEventListener("resize", measure);
+    let layoutObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      layoutObserver = new ResizeObserver(measure);
+      if (journeyEl) layoutObserver.observe(journeyEl);
+      layoutObserver.observe(document.body);
+    }
+    window.addEventListener("load", measure);
 
-    // Journey measurement
-    function measure() {
-      const journeyEl = document.getElementById("journey");
-      if (!journeyEl) return { top: 0, range: 1 };
-      return {
-        top: journeyEl.offsetTop,
-        range: Math.max(1, journeyEl.offsetHeight - window.innerHeight),
-      };
+    // Pause rendering while off-screen.
+    let visible = true;
+    let onScreenObserver: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined") {
+      onScreenObserver = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (entry) visible = entry.isIntersecting;
+        },
+        { rootMargin: "120px 0px" }
+      );
+      onScreenObserver.observe(container);
     }
 
-    // Clock
     const clock = new Clock();
     let currentIndex = -1;
+    const posA = new Vector3();
+    const posB = new Vector3();
+    const lookTarget = new Vector3();
 
     const animate = () => {
       if (disposed) return;
+      rafId = requestAnimationFrame(animate);
+      if (!visible) {
+        clock.getDelta();
+        return;
+      }
+
       const dt = Math.min(clock.getDelta(), 0.05);
       const t = clock.elapsedTime;
-      const { top: journeyTop, range: journeyRange } = measure();
-      const p = Math.min(1, Math.max(0, (scrollY - journeyTop) / journeyRange));
-      const inJourney = scrollY >= journeyTop - window.innerHeight * 0.5;
+      const scrollY = window.scrollY;
+      const p = MathUtils.clamp((scrollY - metrics.top) / metrics.range, 0, 1);
+      const inJourney = scrollY >= metrics.top - window.innerHeight * 0.5;
 
       const totalAngle = Math.PI * 2 * CONFIG.TURNS;
       const targetAngle = p * totalAngle;
@@ -287,31 +397,31 @@ export default function Helix3D({ onWorldChange }: Helix3DProps) {
       const camZ = Math.sin(camAngle) * camR;
       const camY = -targetY + 2.2;
 
-      const follow = reducedMotion.current ? 1 : 1 - Math.exp(-dt * 9);
+      const still = reducedMotion.matches || !settingsRef.current.motion;
+      const follow = still ? 1 : 1 - Math.exp(-dt * 9);
       camera.position.x = MathUtils.lerp(camera.position.x, camX, follow);
       camera.position.y = MathUtils.lerp(camera.position.y, camY, follow);
       camera.position.z = MathUtils.lerp(camera.position.z, camZ, follow);
 
-      // Interpolated gaze
-      const fIdx = Math.min(N - 1, Math.max(0, p * (N - 1)));
+      const fIdx = MathUtils.clamp(p * (N - 1), 0, N - 1);
       const i0 = Math.min(N - 2, Math.floor(fIdx));
       const frac = fIdx - i0;
-      const posAt = (k: number) =>
-        new Vector3(
-          Math.cos(-k * STEP) * CONFIG.RADIUS,
-          -k * CONFIG.DROP + 0.4,
-          Math.sin(-k * STEP) * CONFIG.RADIUS
-        );
-      const lookTarget = posAt(i0).lerp(posAt(i0 + 1), frac);
+      const a0 = -i0 * STEP;
+      const a1 = -(i0 + 1) * STEP;
+      posA.set(Math.cos(a0) * CONFIG.RADIUS, -i0 * CONFIG.DROP + 0.4, Math.sin(a0) * CONFIG.RADIUS);
+      posB.set(
+        Math.cos(a1) * CONFIG.RADIUS,
+        -(i0 + 1) * CONFIG.DROP + 0.4,
+        Math.sin(a1) * CONFIG.RADIUS
+      );
+      lookTarget.copy(posA).lerp(posB, frac);
       camera.lookAt(lookTarget);
 
-      // Parallax
-      pointer.x = MathUtils.lerp(pointer.x, pointer.tx, 0.06);
-      pointer.y = MathUtils.lerp(pointer.y, pointer.ty, 0.06);
+      pointer.x = MathUtils.lerp(pointer.x, pointer.tx, still ? 1 : 0.06);
+      pointer.y = MathUtils.lerp(pointer.y, pointer.ty, still ? 1 : 0.06);
       camera.rotateZ(pointer.x * -0.02);
       camera.rotateX(pointer.y * 0.015);
 
-      // Hero orbit when not in journey
       if (!inJourney) {
         const heroA = t * 0.06;
         camera.position.x = MathUtils.lerp(
@@ -332,42 +442,48 @@ export default function Helix3D({ onWorldChange }: Helix3DProps) {
         camera.lookAt(0, -4, 0);
       }
 
-      // Planes opacity
-      planes.forEach((mesh, i) => {
+      for (let i = 0; i < N; i++) {
+        const mesh = planes[i];
+        const mat = mesh.material as MeshBasicMaterial;
         const d = camera.position.distanceTo(mesh.position);
         let op = MathUtils.clamp(1 - (d - 13) / (26 - 13), 0, 1);
         op *= 1 - MathUtils.clamp((5.2 - d) / (5.2 - 2.4), 0, 1) * 0.55;
         if (!inJourney) op *= 0.12;
-        (mesh.material as MeshBasicMaterial).opacity = op;
+        mat.opacity = op;
         mesh.visible = op > 0.004;
 
-        const mat = mesh.material as MeshBasicMaterial;
-        if (mat.map === null && textures[i]) {
+        if (texturesLoaded && mat.map === null && textures[i]) {
           mat.map = textures[i];
           mat.needsUpdate = true;
         }
 
         const worldProgress = i / (N - 1);
         const proximity = 1 - Math.abs(p - worldProgress) * (N - 1);
-        const scale =
-          1 + Math.sin(t * 0.5 + i) * 0.008 + Math.max(0, proximity) * 0.05;
+        const scale = 1 + Math.sin(t * 0.5 + i) * 0.008 + Math.max(0, proximity) * 0.05;
         mesh.scale.setScalar(scale);
 
-        (halos[i].material as MeshBasicMaterial).opacity = op * 0.5;
+        const frameMat = frames[i].material as MeshBasicMaterial;
+        frameMat.opacity = op * 0.4 * glowScale(settingsRef.current.bloom);
+        frames[i].visible = op > 0.01;
+        frames[i].scale.setScalar(scale);
+
+        const haloMat = halos[i].material as MeshBasicMaterial;
+        haloMat.opacity = op * 0.5 * glowScale(settingsRef.current.bloom);
         halos[i].scale.setScalar(scale);
 
         const light = worldLights[i];
         if (light) light.intensity = op * 2.5;
-      });
+      }
+      texturesLoaded = false;
 
-      motesA.rotation.y = t * 0.05;
-      motesB.rotation.y = -t * 0.035;
+      const glow = settingsRef.current.bloom ? 1 : 0.35;
+      motesA.rotation.y = t * 0.05 * (settingsRef.current.motion ? 1 : 0);
+      motesB.rotation.y = -t * 0.035 * (settingsRef.current.motion ? 1 : 0);
       motesA.position.y = Math.sin(t * 0.3) * 0.6;
-      axisMat.opacity = 0.22 + Math.sin(t * 1.4) * 0.06;
+      axisMat.opacity = (0.22 + Math.sin(t * 1.4) * 0.06) * glow;
 
-      renderer.render(scene, camera);
+      r.render(scene, camera);
 
-      // Notify world change
       if (inJourney) {
         const idx = Math.round(p * (N - 1));
         if (idx !== currentIndex) {
@@ -375,36 +491,40 @@ export default function Helix3D({ onWorldChange }: Helix3DProps) {
           onWorldChange?.(idx);
         }
       }
-
-      animationFrameId = requestAnimationFrame(animate);
     };
+    rafId = requestAnimationFrame(animate);
 
-    animationFrameId = requestAnimationFrame(animate);
-
-    // Resize
     const handleResize = () => {
-      camera.aspect = canvas.clientWidth / canvas.clientHeight;
+      const w = canvas.clientWidth || container.clientWidth || 1;
+      const h = canvas.clientHeight || container.clientHeight || 1;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+      r.setPixelRatio(Math.min(window.devicePixelRatio || 1, capFor(settingsRef.current.quality)));
+      r.setSize(w, h, false);
     };
     window.addEventListener("resize", handleResize);
 
-    // Cleanup
     return () => {
       disposed = true;
-      if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
+      if (rafId !== null) cancelAnimationFrame(rafId);
       window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", measure);
       window.removeEventListener("resize", handleResize);
-      renderer.dispose();
-      renderer.forceContextLoss();
+      window.removeEventListener("load", measure);
+      layoutObserver?.disconnect();
+      onScreenObserver?.disconnect();
+      geometrySet.forEach((g) => g.dispose());
+      materialSet.forEach((m) => m.dispose());
+      textures.forEach((tex) => tex?.dispose());
       scene.clear();
+      r.dispose();
+      r.forceContextLoss();
     };
-  }, [onWorldChange]);
+  }, [onWorldChange, onFailure]);
 
   return (
     <div ref={containerRef} className="helix-container">
-      <canvas ref={canvasRef} className="helix-canvas" />
+      <canvas ref={canvasRef} className="helix-canvas" aria-hidden="true" />
     </div>
   );
 }

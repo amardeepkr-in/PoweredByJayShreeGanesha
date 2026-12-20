@@ -1,138 +1,377 @@
-import { useState, useEffect, useCallback, lazy, Suspense } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import Nav from "./components/Nav";
+import Hero from "./components/Hero";
+import Preloader from "./components/Preloader";
+import SidesExplorer from "./components/SidesExplorer";
+import About from "./components/About";
+import Footer from "./components/Footer";
+import ErrorBoundary from "./components/ErrorBoundary";
+import HUD from "./components/HUD";
 import RingCarousel from "./components/RingCarousel";
 import Lightbox from "./components/Lightbox";
-import HUD from "./components/HUD";
 import FilmPlayer from "./components/FilmPlayer";
-import { WORLDS } from "./data/worlds";
+import { WORLDS, IMG } from "./data/worlds";
 import "./App.css";
 
-const FilmLazy = lazy(() => Promise.resolve({ default: FilmPlayer }));
-// Separate chunk: three.js is only loaded when the journey section renders.
+// Three.js is only fetched when the journey section mounts.
 const HelixLazy = lazy(() => import("./components/Helix3D"));
+import SettingsPanel from "./components/SettingsPanel";
+import { useSettings } from "./hooks/useSettings";
 
-export default function App() {
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [storyMode, setStoryMode] = useState(false);
+const N = WORLDS.length;
+
+interface JourneySectionProps {
+  onOpenLightbox: (index: number) => void;
+  settings?: { motion: boolean; bloom: boolean; quality: "auto" | "high" | "medium" | "low" };
+}
+
+function JourneySection({ onOpenLightbox, settings }: JourneySectionProps) {
+  const sectionRef = useRef<HTMLElement>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [scrollProgress, setScrollProgress] = useState(0);
+  const [progress, setProgress] = useState(0);
   const [inJourney, setInJourney] = useState(false);
+  const [storyMode, setStoryMode] = useState(false);
+  const [helixFailed, setHelixFailed] = useState(false);
 
-  // Track scroll progress
+  // rAF-throttled scroll tracking. Owns its own state so the rest of the page
+  // does not re-render on scroll.
   useEffect(() => {
-    const onScroll = () => {
-      const journeyEl = document.getElementById("journey");
-      if (!journeyEl) return;
-      const top = journeyEl.offsetTop;
-      const range = Math.max(1, journeyEl.offsetHeight - window.innerHeight);
-      const p = Math.min(1, Math.max(0, (window.scrollY - top) / range));
-      setScrollProgress(p);
-      setInJourney(window.scrollY >= top - window.innerHeight * 0.5);
+    let raf = 0;
+    let lastProgress = -1;
+    let lastIndex = -1;
+    let lastInJourney: boolean | null = null;
+
+    const update = () => {
+      raf = 0;
+      const el = sectionRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const range = Math.max(1, rect.height - window.innerHeight);
+      const p = Math.min(1, Math.max(0, -rect.top / range));
+      const roundedProgress = Math.round(p * 500) / 500;
+      if (roundedProgress !== lastProgress) {
+        lastProgress = roundedProgress;
+        setProgress(roundedProgress);
+        el.style.setProperty("--journey-progress", String(roundedProgress));
+      }
+      const idx = Math.min(N - 1, Math.max(0, Math.round(p * (N - 1))));
+      if (idx !== lastIndex) {
+        lastIndex = idx;
+        setCurrentIndex(idx);
+      }
+      const inView = rect.top <= window.innerHeight * 0.5 && rect.bottom >= window.innerHeight * 0.35;
+      if (inView !== lastInJourney) {
+        lastInJourney = inView;
+        setInJourney(inView);
+      }
     };
+
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(update);
+    };
+
     window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  const openLightbox = useCallback((i: number) => {
-    setLightboxIndex(i);
-  }, []);
-
-  const closeLightbox = useCallback(() => {
-    setLightboxIndex(null);
-  }, []);
-
-  const stepLightbox = useCallback((delta: number) => {
-    setLightboxIndex((prev) => {
-      if (prev === null) return null;
-      const n = WORLDS.length;
-      return (prev + delta + n) % n;
-    });
-  }, []);
-
-  const onWorldChange = useCallback((i: number) => {
-    setCurrentIndex(i);
+    window.addEventListener("resize", onScroll);
+    update();
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
   }, []);
 
   const navigateToWorld = useCallback((i: number) => {
-    const journeyEl = document.getElementById("journey");
-    if (!journeyEl) return;
-    const top = journeyEl.offsetTop;
-    const range = Math.max(1, journeyEl.offsetHeight - window.innerHeight);
-    const target = top + (i / (WORLDS.length - 1)) * range;
-    window.scrollTo({ top: target, behavior: "smooth" });
+    const el = sectionRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const top = window.scrollY + rect.top;
+    const range = Math.max(1, rect.height - window.innerHeight);
+    const clamped = Math.min(N - 1, Math.max(0, i));
+    window.scrollTo({ top: top + (clamped / (N - 1)) * range, behavior: "smooth" });
   }, []);
 
-  const prevWorld = useCallback(() => {
-    navigateToWorld(Math.max(currentIndex - 1, 0));
-  }, [currentIndex, navigateToWorld]);
+  const onHelixWorldChange = useCallback((i: number) => {
+    setCurrentIndex((prev) => (prev === i ? prev : i));
+  }, []);
 
-  const nextWorld = useCallback(() => {
-    navigateToWorld(Math.min(currentIndex + 1, WORLDS.length - 1));
-  }, [currentIndex, navigateToWorld]);
+  // Story mode: glide down the corridor; stops at the end or on user input.
+  useEffect(() => {
+    if (!storyMode) return;
+    const el = sectionRef.current;
+    if (!el) return;
+
+    let cancelled = false;
+    let raf = 0;
+    let last = 0;
+    let carry = 0;
+
+    const stop = () => {
+      if (cancelled) return;
+      cancelled = true;
+      setStoryMode(false);
+    };
+    const onUserScroll = () => stop();
+    const onKey = (e: KeyboardEvent) => {
+      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(e.key)) {
+        stop();
+      }
+    };
+
+    window.addEventListener("wheel", onUserScroll, { passive: true });
+    window.addEventListener("touchstart", onUserScroll, { passive: true });
+    window.addEventListener("keydown", onKey);
+
+    const rect = el.getBoundingClientRect();
+    if (rect.top > 0) {
+      window.scrollTo({ top: window.scrollY + rect.top, behavior: "auto" });
+    }
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const speed = reduced ? 1.4 : 0.55; // px per ms
+
+    const tick = (now: number) => {
+      if (cancelled) return;
+      const dt = last ? Math.min(now - last, 64) : 16;
+      last = now;
+      const r2 = el.getBoundingClientRect();
+      const limit = window.scrollY + r2.bottom - window.innerHeight;
+      if (window.scrollY >= limit - 1) {
+        stop();
+        return;
+      }
+      carry += dt * speed;
+      const px = Math.floor(carry);
+      carry -= px;
+      if (px > 0) window.scrollBy(0, px);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+      window.removeEventListener("wheel", onUserScroll);
+      window.removeEventListener("touchstart", onUserScroll);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [storyMode]);
+
+  const onHelixFailure = useCallback(() => setHelixFailed(true), []);
+
+  const w = WORLDS[currentIndex] ?? WORLDS[0];
+
+  return (
+    <section
+      id="journey"
+      ref={sectionRef}
+      className="section journey-section"
+      style={{ "--accent": w.accent } as React.CSSProperties}
+    >
+      <div className="journey-sticky">
+        <ErrorBoundary
+          fallback={
+            <div className="panel-fallback" role="alert">
+              <p>The 3D journey could not load.</p>
+              <button className="btn btn-ghost" onClick={() => setHelixFailed(true)}>
+                Use static fallback
+              </button>
+            </div>
+          }
+        >
+          {helixFailed ? (
+            <div className="helix-fallback" aria-label="Static world map">
+              <div className="helix-fallback-inner">
+                {WORLDS.map((world, i) => (
+                  <button
+                    key={world.id}
+                    type="button"
+                    className="helix-fallback-card"
+                    style={{ "--glow": world.accent } as React.CSSProperties}
+                    onClick={() => {
+                      onOpenLightbox(i);
+                    }}
+                    aria-label={`${world.name} — ${world.era}`}
+                  >
+                    <img src={IMG(world.id, "thumbs")} alt="" loading="lazy" decoding="async" />
+                    <span>{world.name}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="helix-fallback-note">
+                WebGL is not available here — showing the static world map instead.
+              </p>
+            </div>
+          ) : (
+            <Suspense fallback={<div className="loading">Loading worlds…</div>}>
+              <HelixLazy onWorldChange={onHelixWorldChange} onFailure={onHelixFailure} settings={settings} />
+            </Suspense>
+          )}
+        </ErrorBoundary>
+
+        <HUD
+          currentIndex={currentIndex}
+          scrollProgress={progress}
+          inJourney={inJourney}
+          storyMode={storyMode}
+          onStoryToggle={() => setStoryMode((s) => !s)}
+          onPrev={() => navigateToWorld(currentIndex - 1)}
+          onNext={() => navigateToWorld(currentIndex + 1)}
+        />
+      </div>
+    </section>
+  );
+}
+
+/** Soft synthesized drone — no audio files, single shared AudioContext. */
+function AmbientTone({ enabled }: { enabled: boolean }) {
+  useEffect(() => {
+    if (!enabled) return;
+    let ctx: AudioContext | null = null;
+    let master: GainNode | null = null;
+    const oscs: OscillatorNode[] = [];
+    try {
+      ctx = new AudioContext();
+      master = ctx.createGain();
+      master.gain.value = 0;
+      master.connect(ctx.destination);
+      const freqs = [110, 165, 220]; // A2, E3, A3 — open fifth drone
+      freqs.forEach((f, i) => {
+        const o = ctx!.createOscillator();
+        o.type = i === 0 ? "sine" : "triangle";
+        o.frequency.value = f;
+        const g = ctx!.createGain();
+        g.gain.value = i === 0 ? 0.5 : 0.18;
+        o.connect(g);
+        g.connect(master!);
+        o.start();
+        oscs.push(o);
+      });
+      // slow swell
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 0.07;
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.value = 0.012;
+      lfo.connect(lfoGain);
+      lfoGain.connect(master.gain);
+      lfo.start();
+      master.gain.linearRampToValueAtTime(0.05, ctx.currentTime + 2.5);
+    } catch {
+      /* audio unavailable */
+    }
+    return () => {
+      try {
+        if (ctx && master) master.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.6);
+        const closeAt = ctx ? ctx.currentTime + 0.7 : 0;
+        setTimeout(() => { oscs.forEach((o) => { try { o.stop(); } catch { /* already stopped */ } }); ctx?.close(); }, 800);
+        void closeAt;
+      } catch { /* ignore */ }
+    };
+  }, [enabled]);
+  return null;
+}
+
+export default function App() {
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [preloaderDone, setPreloaderDone] = useState(false);
+  const [settings, patchSettings, resetSettings] = useSettings();
+
+  const openLightbox = useCallback((i: number) => setLightboxIndex(i), []);
+  const closeLightbox = useCallback(() => setLightboxIndex(null), []);
+  const stepLightbox = useCallback((delta: number) => {
+    setLightboxIndex((prev) => (prev === null ? null : (prev + delta + N) % N));
+  }, []);
+  const onPreloaderDone = useCallback(() => setPreloaderDone(true), []);
 
   return (
     <div className="app">
-      <nav className="nav">
-        <div className="nav-brand">Jay Shree Ganesha</div>
-        <div className="nav-links">
-          <a href="#film">Film</a>
-          <a href="#journey">Journey</a>
-          <a href="#gallery">Gallery</a>
-        </div>
-      </nav>
+      {!preloaderDone && <Preloader onDone={onPreloaderDone} />}
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <Nav />
 
-      <header className="hero">
-        <h1>Powered by Jay Shree Ganesha</h1>
-        <p className="hero-sub">
-          The Mandala Engine — twelve worlds, one remover of obstacles, a small
-          mouse who walks through all of them.
-        </p>
-        <div className="hero-cta">
-          <a href="#film" className="btn btn-primary">
-            Watch the cutscenes
-          </a>
-          <a href="#journey" className="btn btn-ghost">
-            Begin the journey
-          </a>
-        </div>
-      </header>
+      <main id="main">
+        <Hero />
 
-      <section id="film" className="section film-section-wrap">
-        <Suspense fallback={<div className="loading">Loading film…</div>}>
-          <FilmLazy onOpenLightbox={openLightbox} />
-        </Suspense>
-      </section>
+        <section id="film" className="section film-section">
+          <div className="section-head">
+            <p className="section-kicker">01 · The film</p>
+            <h2 className="section-title">
+              Twelve gates, <em>twenty-six scenes</em>
+            </h2>
+            <p className="section-sub">
+              A prologue, twelve wide shots with twelve close-up inserts, and an
+              epilogue. Play it straight through, or jump to any gate.
+            </p>
+          </div>
+          <ErrorBoundary>
+            <FilmPlayer onOpenLightbox={openLightbox} autoTour={settings.autoTour} onAutoTourChange={(v) => patchSettings({ autoTour: v })} />
+          </ErrorBoundary>
+        </section>
 
-      <section id="journey" className="section journey-section">
-        <div className="journey-sticky">
-          <Suspense fallback={<div className="loading">Loading worlds…</div>}>
-            <HelixLazy onWorldChange={onWorldChange} />
-          </Suspense>
-          <HUD
-            currentIndex={currentIndex}
-            scrollProgress={scrollProgress}
-            inJourney={inJourney}
-            storyMode={storyMode}
-            onStoryToggle={() => setStoryMode((s) => !s)}
-            onPrev={prevWorld}
-            onNext={nextWorld}
-          />
-        </div>
-        <div className="journey-spacer" aria-hidden="true" />
-      </section>
+        <section id="sides" className="section sides-section">
+          <div className="section-head">
+            <p className="section-kicker">02 · The sides</p>
+            <h2 className="section-title">
+              Every world, <em>every side</em>
+            </h2>
+            <p className="section-sub">
+              Nine views per gate — eight compass cuts and the full frame. One
+              hundred and eight stops in all.
+            </p>
+          </div>
+          <ErrorBoundary>
+            <SidesExplorer onOpenLightbox={openLightbox} />
+          </ErrorBoundary>
+        </section>
 
-      <section id="gallery" className="section gallery-section">
-        <h2>The 3D Ring</h2>
-        <p className="section-sub">
-          Drag or use ←/→ to spin twelve cards in a circle; Enter/click the
-          front card opens it.
-        </p>
-        <RingCarousel onOpen={openLightbox} />
-      </section>
+        <section id="journey-intro" className="section journey-intro" aria-hidden="true">
+          <div className="journey-intro-inner">
+            <p className="section-kicker">03 · The journey</p>
+            <h2 className="section-title">
+              Take the <em>spiral</em> down
+            </h2>
+            <p className="section-sub">
+              Scroll to fall through the twelve worlds. Or enter story mode and
+              let the corridor walk for you.
+            </p>
+          </div>
+        </section>
 
-      <footer className="footer">
-        <p>Jay Shree Ganesha — every obstacle, already removed.</p>
-      </footer>
+        <JourneySection onOpenLightbox={openLightbox} settings={{ motion: settings.motion, bloom: settings.bloom, quality: settings.quality }} />
+
+        <section id="gallery" className="section gallery-section">
+          <div className="section-head">
+            <p className="section-kicker">04 · The ring</p>
+            <h2 className="section-title">
+              The <em>3D ring</em>
+            </h2>
+            <p className="section-sub">
+              Drag or use ←/→ to spin twelve cards in a circle. Enter or click
+              the front card to open it.
+            </p>
+          </div>
+          <ErrorBoundary>
+            <RingCarousel onOpen={openLightbox} />
+          </ErrorBoundary>
+        </section>
+
+        <section id="about" className="section about-section">
+          <div className="section-head">
+            <p className="section-kicker">05 · About</p>
+            <h2 className="section-title">
+              Inside the <em>Mandala Engine</em>
+            </h2>
+          </div>
+          <About />
+        </section>
+      </main>
+
+      <Footer />
+
+      <SettingsPanel settings={settings} onPatch={patchSettings} onReset={resetSettings} />
+      <AmbientTone enabled={settings.sound} />
 
       {lightboxIndex !== null && (
         <Lightbox

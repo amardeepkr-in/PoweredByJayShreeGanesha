@@ -32,3 +32,17 @@ Durable notes for future sessions (keep short, factual).
   every artwork. The journey camera gaze interpolates between worlds.
 - Serve with `python3 -m http.server <port>` from the project root (ES modules
   + WebGL need http, not `file://`).
+
+## React client + Bun server (2026-12-20)
+- `client/` is the React 19 + Vite + TS "Mandala Engine" rebuild (components,
+  hooks, `data/worlds.ts`). Build with `cd client && bun run build` → `client/dist`.
+- `server/index.ts` (Bun) serves `client/dist`, the root static pages
+  (`/`, `/index.html`, `/url-shortener.html`, `/ads.html`, `/css/`, `/js/`,
+  `/vendor/`), `/assets/` (built then root fallback) and `/api/health`.
+  Security headers are added in `withSecurityHeaders`; static paths are
+  contained with `isInside`. Port from `PORT` (default 4000).
+- Run: `cd server && PORT=4000 bun run index.ts`. Type check: `bun check`.
+- Root vanilla site (`index.html`, `css/`, `js/`, `vendor/`, `assets/`) stays
+  untouched.
+- Deploy target: `poweredbyjayshreeganesha@mnz.domcloud.co` (password in user
+  chat only — never print it).

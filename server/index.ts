@@ -52,14 +52,42 @@ async function safeExists(filePath: string): Promise<boolean> {
   }
 }
 
+const SECURITY_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "X-Frame-Options": "SAMEORIGIN",
+};
+
+function withSecurityHeaders(headers: Record<string, string>): Headers {
+  const out = new Headers(headers);
+  for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+    out.set(key, value);
+  }
+  return out;
+}
+
+function serveRootStaticFile(filePath: string, cache = true): Response {
+  return new Response(Bun.file(filePath), {
+    headers: withSecurityHeaders({ "Cache-Control": cacheControl(filePath, cache) }),
+  });
+}
+
 function notFound(body: string, type: string): Response {
   return new Response(body, {
     status: 404,
-    headers: { "Content-Type": type, "Cache-Control": CACHE_NO_STORE },
+    headers: withSecurityHeaders({ "Content-Type": type, "Cache-Control": CACHE_NO_STORE }),
   });
 }
 
 const INDEX_HTML = path.join(CLIENT_DIST, "index.html");
+
+// Root vanilla site pages and their support folders, served from the repo root.
+const ROOT_STATIC_FILES: Record<string, string> = {
+  "/index.html": "index.html",
+  "/url-shortener.html": "url-shortener.html",
+  "/ads.html": "ads.html",
+};
+const ROOT_STATIC_PREFIXES = ["/css/", "/js/", "/vendor/"];
 
 serve({
   port: PORT,
@@ -88,6 +116,25 @@ serve({
     // Any other /api path is unknown: JSON 404, never the SPA html.
     if (p === "/api" || p.startsWith("/api/")) {
       return notFound(JSON.stringify({ error: "not found" }), "application/json");
+    }
+
+    // Root vanilla site pages (index.html, url-shortener.html, ads.html).
+    const rootStaticFile = ROOT_STATIC_FILES[p];
+    if (rootStaticFile) {
+      const filePath = path.join(PROJECT_ROOT, rootStaticFile);
+      if (isInside(PROJECT_ROOT, filePath) && (await safeExists(filePath))) {
+        return serveRootStaticFile(filePath, false);
+      }
+      return notFound("Not Found", "text/plain; charset=utf-8");
+    }
+
+    // Root vanilla site support files (css/, js/, vendor/).
+    if (ROOT_STATIC_PREFIXES.some((prefix) => p.startsWith(prefix))) {
+      const filePath = path.join(PROJECT_ROOT, p);
+      if (isInside(PROJECT_ROOT, filePath) && (await safeExists(filePath))) {
+        return serveRootStaticFile(filePath);
+      }
+      return notFound("Not Found", "text/plain; charset=utf-8");
     }
 
     // Built client assets first (/assets/index-*.js, /assets/*.css)
