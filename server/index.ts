@@ -86,6 +86,8 @@ const ROOT_STATIC_FILES: Record<string, string> = {
   "/url-shortener.html": "url-shortener.html",
   "/ads.html": "ads.html",
 };
+// Their single shared stylesheet.
+const ROOT_STATIC_PREFIXES = ["/css/"];
 
 serve({
   port: PORT,
@@ -116,12 +118,20 @@ serve({
       return notFound(JSON.stringify({ error: "not found" }), "application/json");
     }
 
-    // Standalone utility pages.
+    // Standalone utility pages + their stylesheet.
     const rootStaticFile = ROOT_STATIC_FILES[p];
     if (rootStaticFile) {
       const filePath = path.join(PROJECT_ROOT, rootStaticFile);
       if (isInside(PROJECT_ROOT, filePath) && (await safeExists(filePath))) {
         return serveRootStaticFile(filePath, false);
+      }
+      return notFound("Not Found", "text/plain; charset=utf-8");
+    }
+
+    if (ROOT_STATIC_PREFIXES.some((prefix) => p.startsWith(prefix))) {
+      const filePath = path.join(PROJECT_ROOT, p);
+      if (isInside(PROJECT_ROOT, filePath) && (await safeExists(filePath))) {
+        return serveRootStaticFile(filePath);
       }
       return notFound("Not Found", "text/plain; charset=utf-8");
     }
