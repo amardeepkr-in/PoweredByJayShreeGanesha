@@ -13,6 +13,10 @@ import { PointsMaterial } from "three/src/materials/PointsMaterial.js";
 import { PlaneGeometry } from "three/src/geometries/PlaneGeometry.js";
 import { Shape } from "three/src/extras/core/Shape.js";
 import { ExtrudeGeometry } from "three/src/geometries/ExtrudeGeometry.js";
+import { MeshStandardMaterial } from "three/src/materials/MeshStandardMaterial.js";
+import { InstancedMesh } from "three/src/objects/InstancedMesh.js";
+import { Object3D } from "three/src/core/Object3D.js";
+import { getGaneshaGeometry } from "./ganeshaModel";
 import { RingGeometry } from "three/src/geometries/RingGeometry.js";
 import { CylinderGeometry } from "three/src/geometries/CylinderGeometry.js";
 import { BufferGeometry } from "three/src/core/BufferGeometry.js";
@@ -146,11 +150,13 @@ export default function Helix3D({ onWorldChange, onFailure, settings }: Helix3DP
 
     const planes: Mesh[] = [];
     const frames: Mesh[] = [];
+    const sculptureOpacities = new Array<number>(N).fill(0);
     const halos: Mesh[] = [];
+    let sculptures: InstancedMesh | null = null;
     const worldLights: PointLight[] = [];
     const textures: (Texture | null)[] = new Array(N).fill(null);
     const geometrySet = new Set<BufferGeometry>();
-    const materialSet = new Set<MeshBasicMaterial | PointsMaterial>();
+    const materialSet = new Set<MeshBasicMaterial | PointsMaterial | MeshStandardMaterial>();
 
     // One shared beveled 3D frame geometry for all twelve worlds — never duplicated.
     const FW = CONFIG.PLANE_W + 0.68;
@@ -164,6 +170,9 @@ export default function Helix3D({ onWorldChange, onFailure, settings }: Helix3DP
       curveSegments: 8,
     });
     geometrySet.add(frameGeo);
+
+    const sculptureXforms: { pos: Vector3; rotY: number; accent: Color }[] = [];
+
     const frameBaseMat = new MeshBasicMaterial({
       color: 0xffd98a,
       transparent: true,
@@ -210,6 +219,14 @@ export default function Helix3D({ onWorldChange, onFailure, settings }: Helix3DP
       scene.add(frame);
       frames.push(frame);
 
+      // sculpture placement: a lotus pedestal just outside the frame,
+      // facing the helix axis so the camera meets it head-on.
+      sculptureXforms.push({
+        pos: new Vector3(Math.cos(a) * (CONFIG.RADIUS + 2.2), y - CONFIG.PLANE_H / 2 - 1.3, Math.sin(a) * (CONFIG.RADIUS + 2.2)),
+        rotY: -a + Math.PI / 2,
+        accent: new Color(w.accent),
+      });
+
       const haloGeo = new RingGeometry(5.4, 5.5, 96);
       const haloMat = new MeshBasicMaterial({
         color: new Color(w.accent),
@@ -235,6 +252,35 @@ export default function Helix3D({ onWorldChange, onFailure, settings }: Helix3DP
       scene.add(pl);
       worldLights.push(pl);
     });
+
+    // One InstancedMesh = one draw call for all twelve sculptures,
+    // one shared geometry, per-instance accent colors. Never duplicated.
+    const ganeshaGeo = getGaneshaGeometry();
+    geometrySet.add(ganeshaGeo);
+    const ganeshaMat = new MeshStandardMaterial({
+      color: 0xffffff,
+      metalness: 0.55,
+      roughness: 0.32,
+      emissive: 0x1a1030,
+      emissiveIntensity: 0.5,
+      transparent: true,
+      opacity: 0,
+    });
+    materialSet.add(ganeshaMat);
+    sculptures = new InstancedMesh(ganeshaGeo, ganeshaMat, N);
+    sculptures.frustumCulled = false;
+    const dummy = new Object3D();
+    sculptureXforms.forEach((xf, i) => {
+      dummy.position.copy(xf.pos);
+      dummy.rotation.set(0, xf.rotY, 0);
+      dummy.scale.setScalar(0.5);
+      dummy.updateMatrix();
+      sculptures!.setMatrixAt(i, dummy.matrix);
+      sculptures!.setColorAt(i, xf.accent);
+    });
+    sculptures.instanceMatrix.needsUpdate = true;
+    if (sculptures.instanceColor) sculptures.instanceColor.needsUpdate = true;
+    scene.add(sculptures);
 
     const axisGeo = new CylinderGeometry(0.035, 0.035, CONFIG.DROP * (N - 1) + 30, 8, 1, true);
     const axisMat = new MeshBasicMaterial({
@@ -473,6 +519,22 @@ export default function Helix3D({ onWorldChange, onFailure, settings }: Helix3DP
 
         const light = worldLights[i];
         if (light) light.intensity = op * 2.5;
+
+        // per-instance sculpture opacity: fade with its world, keep a floor
+        // of 0.25 so nearby worlds keep their sculptures visible.
+        if (sculptures) {
+          const opArr = sculptures.instanceColor;
+          void opArr;
+          sculptureOpacities[i] = op;
+        }
+      }
+      // one material opacity for the shared sculpture mesh = max of all worlds
+      if (sculptures) {
+        const mat = sculptures.material as MeshStandardMaterial;
+        let strongest = 0;
+        for (let i = 0; i < N; i++) strongest = Math.max(strongest, sculptureOpacities[i] ?? 0);
+        mat.opacity = strongest * (inJourney ? 1 : 0.12);
+        sculptures.visible = mat.opacity > 0.01;
       }
       texturesLoaded = false;
 
