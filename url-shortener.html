@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>URL Shortener — Powered by Jay Shree Ganesha</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="nav" id="nav">
+  <a class="brand" href="index.html#top">
+    <span class="brand-om">ॐ</span>
+    <span class="brand-text">Powered by <em>Jay Shree Ganesha</em></span>
+  </a>
+  <nav class="nav-links" id="nav-links" aria-label="Primary">
+    <a href="index.html#sides">Sides</a>
+    <a href="index.html#journey">Spiral</a>
+    <a href="index.html#gallery">Ring</a>
+    <a href="index.html#about">About</a>
+    <a href="url-shortener.html">URL Shortener</a>
+    <a href="ads.html">ADS</a>
+  </nav>
+  <button type="button" class="nav-burger" id="nav-burger" aria-label="Menu" aria-expanded="false" aria-controls="nav-links"><span></span><span></span></button>
+</header>
+
+<main id="main">
+  <span id="top"></span>
+
+  <section class="hero" id="hero">
+    <div class="hero-content">
+      <p class="hero-kicker">The Mandala Engine · URL Shortener</p>
+      <h1 class="hero-title"><span class="line">Shorten any link</span></h1>
+      <p class="hero-sub">Enter a URL below and get a short link.</p>
+      <div class="hero-cta">
+        <form id="shorten-form" novalidate>
+          <input type="url" id="url-input" placeholder="https://example.com" required aria-label="URL to shorten">
+          <button type="submit" class="btn btn-saffron">Generate Short URL</button>
+        </form>
+        <p id="url-error" role="alert" hidden style="color:var(--saffron);margin-top:12px;font-size:14px"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="results" id="results" hidden>
+    <div class="section-head">
+      <p class="eyebrow">Shortened URL</p>
+      <h2 class="section-title">Your short link</h2>
+    </div>
+    <div class="result-box">
+      <input type="text" id="short-url" readonly aria-label="Shortened URL">
+      <button id="copy-btn" type="button" class="btn btn-ghost" aria-label="Copy short URL">Copy</button>
+    </div>
+    <a href="index.html#top" class="btn btn-ghost">Back to Home</a>
+  </section>
+
+  <section class="redirect-message" id="redirect-message" hidden>
+    <div class="section-head">
+      <p class="eyebrow">Redirecting</p>
+      <h2 class="section-title">Taking you to your destination</h2>
+    </div>
+    <p id="redirect-status">Looking up short link...</p>
+    <p id="redirect-url"></p>
+    <a href="url-shortener.html" id="redirect-back" class="btn btn-ghost" hidden>Back to Shortener</a>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="footer-brand"><span class="brand-om">ॐ</span> Powered by <em>Jay Shree Ganesha</em></div>
+  <nav class="footer-links" aria-label="Footer">
+    <a href="index.html#sides">Sides</a>
+    <a href="index.html#journey">Spiral</a>
+    <a href="index.html#gallery">Ring</a>
+    <a href="index.html#about">About</a>
+    <a href="url-shortener.html">URL Shortener</a>
+    <a href="ads.html">ADS</a>
+  </nav>
+  <p class="footer-note">The Mandala Engine · WebGL via three.js · twelve worlds, one mouse.</p>
+</footer>
+
+<script>
+const STORAGE_KEY = 'urlShortenerMappings';
+const ORDER_KEY = 'urlShortenerOrder';
+const MAX_MAPPINGS = 200;
+
+function generateShortCode() {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  let code = '';
+  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+
+function createUniqueCode(existing) {
+  let code = generateShortCode();
+  let attempts = 0;
+  while (Object.prototype.hasOwnProperty.call(existing, code) && attempts < 1000) {
+    code = generateShortCode();
+    attempts += 1;
+  }
+  return code;
+}
+
+function getMappings() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+  } catch (e) {
+    return {};
+  }
+}
+
+function getOrder() {
+  try {
+    const raw = localStorage.getItem(ORDER_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveMapping(code, url) {
+  const mappings = getMappings();
+  mappings[code] = url;
+  let order = getOrder();
+  if (order.length === 0) order = Object.keys(mappings);
+  order = order.filter((k) => Object.prototype.hasOwnProperty.call(mappings, k));
+  if (!order.includes(code)) order.push(code);
+  while (order.length > MAX_MAPPINGS) {
+    const oldest = order.shift();
+    delete mappings[oldest];
+  }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(mappings));
+  localStorage.setItem(ORDER_KEY, JSON.stringify(order));
+}
+
+function lookupMapping(code) {
+  const mappings = getMappings();
+  return Object.prototype.hasOwnProperty.call(mappings, code) ? mappings[code] : null;
+}
+
+function shortenUrl(url) {
+  const mappings = getMappings();
+  const code = createUniqueCode(mappings);
+  saveMapping(code, url);
+  return code;
+}
+
+function isAllowedUrl(raw) {
+  if (typeof raw !== 'string') return false;
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  let url;
+  try {
+    url = new URL(trimmed);
+  } catch (e) {
+    return false;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+  if (typeof window === 'undefined') return true;
+  try {
+    const norm = (p) => { const s = decodeURIComponent(p).replace(/\/+$/, ''); return s === '' ? '/' : s; };
+    const portOf = (u) => u.port || (u.protocol === 'https:' ? '443' : '80');
+    if (url.hostname === window.location.hostname && portOf(url) === portOf(window.location) && norm(url.pathname) === norm(window.location.pathname)) return false;
+  } catch (e) {
+    return false;
+  }
+  return true;
+}
+
+function handleRedirect() {
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('code');
+  if (!code) return false;
+
+  const originalUrl = lookupMapping(code);
+  const redirectSection = document.getElementById('redirect-message');
+  const statusEl = document.getElementById('redirect-status');
+  const urlEl = document.getElementById('redirect-url');
+  const backEl = document.getElementById('redirect-back');
+  const heroEl = document.getElementById('shorten-form').closest('.hero');
+
+  document.getElementById('results').hidden = true;
+  redirectSection.hidden = false;
+  if (backEl) backEl.hidden = true;
+
+  if (originalUrl && isAllowedUrl(originalUrl)) {
+    if (heroEl) heroEl.hidden = true;
+    statusEl.textContent = 'Redirecting you now...';
+    urlEl.textContent = originalUrl;
+    setTimeout(() => {
+      window.location.href = originalUrl;
+    }, 1500);
+  } else if (originalUrl) {
+    if (heroEl) heroEl.hidden = false;
+    statusEl.textContent = 'Short link blocked.';
+    urlEl.textContent = 'This short code points to an unsafe address and will not open.';
+    if (backEl) backEl.hidden = false;
+  } else {
+    if (heroEl) heroEl.hidden = false;
+    statusEl.textContent = 'Short link not found.';
+    urlEl.textContent = 'This short code does not exist or has expired.';
+    if (backEl) backEl.hidden = false;
+  }
+  return true;
+}
+
+function fallbackCopy(text) {
+  const input = document.getElementById('short-url');
+  if (!input) return false;
+  input.select();
+  input.setSelectionRange(0, text.length);
+  try {
+    return document.execCommand('copy');
+  } catch (e) {
+    return false;
+  }
+}
+
+async function copyToClipboard(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (e) {
+    }
+  }
+  return fallbackCopy(text);
+}
+
+document.getElementById('shorten-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errorEl = document.getElementById('url-error');
+  const input = document.getElementById('url-input').value.trim();
+  if (!input) {
+    if (errorEl) { errorEl.textContent = 'Please enter a URL.'; errorEl.hidden = false; }
+    return;
+  }
+  if (!isAllowedUrl(input)) {
+    if (errorEl) { errorEl.textContent = 'Please enter a full URL starting with http:// or https://.'; errorEl.hidden = false; }
+    return;
+  }
+  if (errorEl) errorEl.hidden = true;
+
+  const code = shortenUrl(input);
+  const shortUrl = location.origin + location.pathname + '?code=' + code;
+
+  document.getElementById('short-url').value = shortUrl;
+  document.getElementById('short-url').select();
+  try {
+    await copyToClipboard(shortUrl);
+  } catch (e) {
+  }
+
+  document.getElementById('results').hidden = false;
+});
+
+document.getElementById('copy-btn').addEventListener('click', async () => {
+  const input = document.getElementById('short-url');
+  if (!input) return;
+  input.select();
+  try {
+    await copyToClipboard(input.value);
+  } catch (e) {
+  }
+});
+
+handleRedirect();
+</script>
+</body>
+</html>
