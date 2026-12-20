@@ -81,13 +81,11 @@ function notFound(body: string, type: string): Response {
 
 const INDEX_HTML = path.join(CLIENT_DIST, "index.html");
 
-// Root vanilla site pages and their support folders, served from the repo root.
+// Standalone utility pages (no shared code with the React app).
 const ROOT_STATIC_FILES: Record<string, string> = {
-  "/index.html": "index.html",
   "/url-shortener.html": "url-shortener.html",
   "/ads.html": "ads.html",
 };
-const ROOT_STATIC_PREFIXES = ["/css/", "/js/", "/vendor/"];
 
 serve({
   port: PORT,
@@ -118,21 +116,12 @@ serve({
       return notFound(JSON.stringify({ error: "not found" }), "application/json");
     }
 
-    // Root vanilla site pages (index.html, url-shortener.html, ads.html).
+    // Standalone utility pages.
     const rootStaticFile = ROOT_STATIC_FILES[p];
     if (rootStaticFile) {
       const filePath = path.join(PROJECT_ROOT, rootStaticFile);
       if (isInside(PROJECT_ROOT, filePath) && (await safeExists(filePath))) {
         return serveRootStaticFile(filePath, false);
-      }
-      return notFound("Not Found", "text/plain; charset=utf-8");
-    }
-
-    // Root vanilla site support files (css/, js/, vendor/).
-    if (ROOT_STATIC_PREFIXES.some((prefix) => p.startsWith(prefix))) {
-      const filePath = path.join(PROJECT_ROOT, p);
-      if (isInside(PROJECT_ROOT, filePath) && (await safeExists(filePath))) {
-        return serveRootStaticFile(filePath);
       }
       return notFound("Not Found", "text/plain; charset=utf-8");
     }
