@@ -327,11 +327,11 @@ export default function App() {
           <div className="section-head">
             <p className="section-kicker">01 · The film</p>
             <h2 className="section-title">
-              Twelve gates, twenty-six scenes
+              Twelve sculptures, twenty-six camera shots
             </h2>
             <p className="section-sub">
-              A prologue, twelve wide shots with twelve close-up inserts, and an
-              epilogue. Play it straight through, or jump to any gate.
+              A prologue, twelve wide establishing shots with twelve close-up
+              details, and an epilogue — choreographed live on the 3D idol.
             </p>
           </div>
           <ErrorBoundary>
@@ -348,11 +348,11 @@ export default function App() {
           <div className="section-head">
             <p className="section-kicker">02 · The sides</p>
             <h2 className="section-title">
-              Every world, every side
+              Every sculpture, every angle
             </h2>
             <p className="section-sub">
-              Nine views per gate — eight compass cuts and the full frame. One
-              hundred and eight stops in all.
+              Orbit eight compass bearings and the front view across twelve
+              physical finishes — bronze, copper, quartz, obsidian, and stone.
             </p>
           </div>
           <ErrorBoundary>
@@ -362,13 +362,13 @@ export default function App() {
 
         <section id="journey-intro" className="section journey-intro" aria-hidden="true">
           <div className="journey-intro-inner">
-            <p className="section-kicker">03 · The journey</p>
+            <p className="section-kicker">03 · The spiral</p>
             <h2 className="section-title">
-              Take the spiral down
+              Walk the spiral down
             </h2>
             <p className="section-sub">
-              Scroll to fall through the twelve worlds. Or enter story mode and
-              let the corridor walk for you.
+              Scroll to descend past all twelve pedestals, or click any idol
+              to inspect it full-screen.
             </p>
           </div>
         </section>
@@ -388,11 +388,11 @@ export default function App() {
           <div className="section-head">
             <p className="section-kicker">04 · The ring</p>
             <h2 className="section-title">
-              The 3D ring
+              Twelve idols in a circle
             </h2>
             <p className="section-sub">
-              Drag or use ←/→ to spin twelve cards in a circle. Enter or click
-              the front card to open it.
+              Drag or use ←/→ to turn the pedestal ring. Press Enter or click
+              the front sculpture to inspect it.
             </p>
           </div>
           <ErrorBoundary>

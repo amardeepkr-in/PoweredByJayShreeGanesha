@@ -180,18 +180,6 @@ export default function FilmPlayer({
     return () => cancelAnimationFrame(raf);
   }, [playing, autoTour, sceneIndex, dwell, seekTick]);
 
-  // Preload the next scene's image.
-  useEffect(() => {
-    const next = FILM_SCENES[sceneIndex + 1];
-    if (!next && sceneIndex >= LAST_SCENE) return;
-    const target = next ?? FILM_SCENES[0];
-    const img = new Image();
-    img.src = target.img;
-    return () => {
-      img.src = "";
-    };
-  }, [sceneIndex]);
-
   // Track fullscreen state.
   useEffect(() => {
     const onChange = () => setIsFullscreen(document.fullscreenElement === stageRef.current);

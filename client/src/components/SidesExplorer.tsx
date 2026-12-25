@@ -38,8 +38,6 @@ export default function SidesExplorer({ onOpenLightbox }: SidesExplorerProps) {
 
   const worldRef = useRef(0);
   const dirRef = useRef<SideDir>("C");
-  const swallowClick = useRef(false);
-  const dragX = useRef<number | null>(null);
   const [shellRef, inView] = useInView<HTMLDivElement>({ threshold: 0.12 });
   const inViewRef = useRef(inView);
   useEffect(() => {
@@ -123,7 +121,6 @@ export default function SidesExplorer({ onOpenLightbox }: SidesExplorerProps) {
       show(worldRef.current, "C");
     } else if (e.key === " ") {
       e.preventDefault();
-      swallowClick.current = true;
       togglePlay("orbit");
     } else if (e.key === "Enter") {
       e.preventDefault();
@@ -133,31 +130,6 @@ export default function SidesExplorer({ onOpenLightbox }: SidesExplorerProps) {
       const target = SIDE_DIRS[Number(e.key) - 1];
       if (target) show(worldRef.current, target.id);
     }
-  };
-
-  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === "mouse") return;
-    dragX.current = e.clientX;
-  };
-
-  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (dragX.current === null) return;
-    const dx = e.clientX - dragX.current;
-    dragX.current = null;
-    if (Math.abs(dx) < 44) return;
-    swallowClick.current = true;
-    stopPlay();
-    stepDir(dx < 0 ? 1 : -1);
-  };
-
-  const onStageClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest("button")) return;
-    if (swallowClick.current) {
-      swallowClick.current = false;
-      return;
-    }
-    if (dragX.current !== null) return;
-    setMode((prev) => (prev ? null : "orbit"));
   };
 
   const wat = WORLDS[world];

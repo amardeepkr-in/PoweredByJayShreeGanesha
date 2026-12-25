@@ -2158,3 +2158,79 @@
     height: 38px;
   }
 }
+
+/* ----------------------------------------------------- 3D/4D Sculpture Stages */
+
+.stage-3d-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  background: radial-gradient(circle at 50% 42%, #1d1a16 0%, #0d0c0b 84%);
+}
+
+.stage-3d-canvas.interactive {
+  cursor: grab;
+  touch-action: none;
+}
+
+.stage-3d-canvas.interactive:active {
+  cursor: grabbing;
+}
+
+.stage-3d-fallback {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--ink-soft);
+  background: var(--bg-2);
+  font-size: 0.9rem;
+}
+
+.ring-stage-3d {
+  width: 100%;
+  height: clamp(360px, 54vh, 520px);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  background: var(--bg-2);
+}
+
+.ring-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.ring-info {
+  display: grid;
+  gap: 2px;
+}
+
+.ring-count {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.ring-name {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 400;
+  color: var(--ink);
+}
+
+.ring-era {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.ring-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

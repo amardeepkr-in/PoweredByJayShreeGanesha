@@ -15,34 +15,34 @@ export default function Hero({ motion = true, onInspectSculpture }: HeroProps) {
         <div className="hero-inner">
           <p className="hero-kicker">
             <span className="hero-dot" aria-hidden="true" />
-            The Mandala Engine · 3D &amp; 4D
+            Twelve sculptures · 3D &amp; 4D
           </p>
           <h1 className="hero-title">
-            Twelve sculpted worlds of Jay Shree Ganesha
+            Jay Shree Ganesha, carved in twelve worlds
           </h1>
           <p className="hero-sub">
-            Walk through twelve gates in 4D projection, inspect every side of each
-            monolith, and orbit the cast-bronze idol in real time.
+            Orbit the cast-bronze idol inside a 4D tesseract, inspect every
+            angle of all twelve finishes, and walk down the spiral.
           </p>
           <div className="hero-cta">
             <a href="#journey" className="btn btn-primary">
-              Enter 4D spiral
+              Walk the spiral
             </a>
             <a href="#film" className="btn btn-ghost">
-              Watch cutscenes
+              Watch 3D scenes
             </a>
           </div>
           <dl className="hero-stats">
             <div>
-              <dt>Gates</dt>
+              <dt>Sculptures</dt>
               <dd>{String(WORLDS.length).padStart(2, "0")}</dd>
             </div>
             <div>
-              <dt>Views</dt>
+              <dt>Angles</dt>
               <dd>108</dd>
             </div>
             <div>
-              <dt>Film scenes</dt>
+              <dt>Camera shots</dt>
               <dd>26</dd>
             </div>
           </dl>

@@ -10,7 +10,6 @@ import { Mesh } from "three/src/objects/Mesh.js";
 import { Points } from "three/src/objects/Points.js";
 import { MeshBasicMaterial } from "three/src/materials/MeshBasicMaterial.js";
 import { PointsMaterial } from "three/src/materials/PointsMaterial.js";
-import { PlaneGeometry } from "three/src/geometries/PlaneGeometry.js";
 import { Shape } from "three/src/extras/core/Shape.js";
 import { ExtrudeGeometry } from "three/src/geometries/ExtrudeGeometry.js";
 import { MeshStandardMaterial } from "three/src/materials/MeshStandardMaterial.js";
@@ -24,7 +23,6 @@ import { CylinderGeometry } from "three/src/geometries/CylinderGeometry.js";
 import { BufferGeometry } from "three/src/core/BufferGeometry.js";
 import { BufferAttribute } from "three/src/core/BufferAttribute.js";
 import { Clock } from "three/src/core/Clock.js";
-import { TextureLoader } from "three/src/loaders/TextureLoader.js";
 import { MathUtils } from "three/src/math/MathUtils.js";
 import { Vector3 } from "three/src/math/Vector3.js";
 import { Color } from "three/src/math/Color.js";
@@ -32,11 +30,10 @@ import {
   ACESFilmicToneMapping,
   AdditiveBlending,
   DoubleSide,
-  LinearMipmapLinearFilter,
   SRGBColorSpace,
 } from "three/src/constants.js";
-import type { Texture } from "three/src/textures/Texture.js";
-import { WORLDS, IMG } from "../data/worlds";
+import { WORLDS } from "../data/worlds";
+import { WORLD_SCULPT_MATERIALS } from "./ganeshaModel";
 
 interface Helix3DProps {
   onWorldChange?: (index: number) => void;
@@ -167,7 +164,6 @@ export default function Helix3D({ onWorldChange, onFailure, settings, onSculptur
     const halos: Mesh[] = [];
     let sculptures: InstancedMesh | null = null;
     const worldLights: PointLight[] = [];
-    const textures: (Texture | null)[] = new Array(N).fill(null);
     const geometrySet = new Set<BufferGeometry>();
     const materialSet = new Set<MeshBasicMaterial | PointsMaterial | MeshStandardMaterial>();
 
@@ -184,10 +180,21 @@ export default function Helix3D({ onWorldChange, onFailure, settings, onSculptur
     });
     geometrySet.add(frameGeo);
 
+    const plinthGeo = new CylinderGeometry(2.65, 2.95, 0.45, 32);
+    const plinthMat = new MeshStandardMaterial({
+      color: 0x161412,
+      metalness: 0.25,
+      roughness: 0.65,
+      transparent: true,
+      opacity: 1,
+    });
+    geometrySet.add(plinthGeo);
+    materialSet.add(plinthMat);
+
     const sculptureXforms: { pos: Vector3; rotY: number; accent: Color }[] = [];
 
     const frameBaseMat = new MeshBasicMaterial({
-      color: 0xffd98a,
+      color: 0xd49b4b,
       transparent: true,
       opacity: 0,
       side: DoubleSide,
@@ -202,45 +209,34 @@ export default function Helix3D({ onWorldChange, onFailure, settings, onSculptur
       const z = Math.sin(a) * CONFIG.RADIUS;
       const y = -i * CONFIG.DROP;
 
-      const planeGeo = new PlaneGeometry(CONFIG.PLANE_W, CONFIG.PLANE_H);
-      const planeMat = new MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0,
-        side: DoubleSide,
-        depthWrite: false,
-        fog: true,
-      });
-      geometrySet.add(planeGeo);
-      materialSet.add(planeMat);
+      // Carved obsidian 3D pedestal at each helix stop (no flat 2D image billboard)
+      const plinth = new Mesh(plinthGeo, plinthMat);
+      plinth.position.set(x, y - 3.35, z);
+      plinth.lookAt(x * 2, y - 3.35, z * 2);
+      plinth.userData = { worldIndex: i, accent: w.accent };
+      scene.add(plinth);
+      planes.push(plinth);
 
-      const mesh = new Mesh(planeGeo, planeMat);
-      mesh.position.set(x, y, z);
-      mesh.lookAt(x * 2, y, z * 2);
-      mesh.userData = { worldIndex: i, accent: w.accent };
-      scene.add(mesh);
-      planes.push(mesh);
-
-      // beveled 3D frame slab behind each world, tinted to the world accent
+      // beveled 3D frame slab behind each sculpture, tinted to the world accent
       const frame = new Mesh(frameGeo, frameBaseMat.clone());
       (frame.material as MeshBasicMaterial).color.set(w.accent);
       materialSet.add(frame.material as MeshBasicMaterial);
-      frame.position.copy(mesh.position);
-      frame.quaternion.copy(mesh.quaternion);
-      frame.translateZ(-0.24);
+      frame.position.set(x, y, z);
+      frame.lookAt(x * 2, y, z * 2);
+      frame.translateZ(-1.6);
       frame.userData = { worldIndex: i };
       scene.add(frame);
       frames.push(frame);
 
-      // sculpture placement: a lotus pedestal just outside the frame,
-      // facing the helix axis so the camera meets it head-on.
+      // Full-scale sculpted Ganesha idol centered on the pedestal
+      const spec = WORLD_SCULPT_MATERIALS[i] ?? WORLD_SCULPT_MATERIALS[0];
       sculptureXforms.push({
-        pos: new Vector3(Math.cos(a) * (CONFIG.RADIUS + 2.2), y - CONFIG.PLANE_H / 2 - 1.3, Math.sin(a) * (CONFIG.RADIUS + 2.2)),
+        pos: new Vector3(x, y - 3.12, z),
         rotY: -a + Math.PI / 2,
-        accent: new Color(w.accent),
+        accent: new Color(spec.color),
       });
 
-      const haloGeo = new RingGeometry(5.4, 5.5, 96);
+      const haloGeo = new RingGeometry(4.6, 4.72, 96);
       const haloMat = new MeshBasicMaterial({
         color: new Color(w.accent),
         transparent: true,
@@ -252,31 +248,30 @@ export default function Helix3D({ onWorldChange, onFailure, settings, onSculptur
       geometrySet.add(haloGeo);
       materialSet.add(haloMat);
       const halo = new Mesh(haloGeo, haloMat);
-      halo.position.copy(mesh.position);
-      halo.quaternion.copy(mesh.quaternion);
-      halo.translateZ(-0.06);
+      halo.position.set(x, y + 0.6, z);
+      halo.lookAt(x * 2, y + 0.6, z * 2);
+      halo.translateZ(-0.9);
       halo.userData = { worldIndex: i };
       scene.add(halo);
       halos.push(halo);
 
-      const pl = new PointLight(w.accent, 0, 25, 2);
-      pl.position.set(x, y, z);
+      const pl = new PointLight(w.accent, 0, 28, 1.8);
+      pl.position.set(x, y + 2, z);
       pl.userData = { worldIndex: i };
       scene.add(pl);
       worldLights.push(pl);
     });
 
     // One InstancedMesh = one draw call for all twelve sculptures,
-    // one shared geometry, per-instance accent colors. Never duplicated.
+    // one shared geometry, per-instance physical finish colors.
     const ganeshaGeo = getGaneshaGeometry();
     geometrySet.add(ganeshaGeo);
     const ganeshaMat = new MeshStandardMaterial({
       color: 0xffffff,
-      vertexColors: true, // carved patina baked into the geometry
-      metalness: 0.35,
-      roughness: 0.52,
-      emissive: 0x1a1030,
-      emissiveIntensity: 0.18,
+      metalness: 0.62,
+      roughness: 0.32,
+      emissive: 0x1a140c,
+      emissiveIntensity: 0.22,
       transparent: true,
       opacity: 0,
     });
@@ -287,7 +282,7 @@ export default function Helix3D({ onWorldChange, onFailure, settings, onSculptur
     sculptureXforms.forEach((xf, i) => {
       dummy.position.copy(xf.pos);
       dummy.rotation.set(0, xf.rotY, 0);
-      dummy.scale.setScalar(0.5);
+      dummy.scale.setScalar(0.95);
       dummy.updateMatrix();
       sculptures!.setMatrixAt(i, dummy.matrix);
       sculptures!.setColorAt(i, xf.accent);
@@ -375,30 +370,6 @@ export default function Helix3D({ onWorldChange, onFailure, settings, onSculptur
     const motesA = makeMotes(1400, CONFIG.RADIUS + 3.2, 0.14, 0xffd98a, 0xff5e3a, 6);
     const motesB = makeMotes(900, CONFIG.RADIUS + 8.5, 0.1, 0x2ec4a6, 0x8a7cff, 6);
     scene.add(motesA, motesB);
-
-    let texturesLoaded = false;
-    const loader = new TextureLoader();
-    WORLDS.forEach((w, i) => {
-      loader.load(
-        IMG(w.id, "img"),
-        (tex) => {
-          if (disposed) {
-            tex.dispose();
-            return;
-          }
-          tex.colorSpace = SRGBColorSpace;
-          tex.anisotropy = Math.min(8, r.capabilities.getMaxAnisotropy() || 4);
-          tex.minFilter = LinearMipmapLinearFilter;
-          tex.generateMipmaps = true;
-          textures[i] = tex;
-          texturesLoaded = true;
-        },
-        undefined,
-        () => {
-          textures[i] = null;
-        }
-      );
-    });
 
     // Pointer parallax.
     const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
@@ -522,18 +493,11 @@ export default function Helix3D({ onWorldChange, onFailure, settings, onSculptur
 
       for (let i = 0; i < N; i++) {
         const mesh = planes[i];
-        const mat = mesh.material as MeshBasicMaterial;
         const d = camera.position.distanceTo(mesh.position);
         let op = MathUtils.clamp(1 - (d - 13) / (26 - 13), 0, 1);
         op *= 1 - MathUtils.clamp((5.2 - d) / (5.2 - 2.4), 0, 1) * 0.55;
         if (!inJourney) op *= 0.12;
-        mat.opacity = op;
         mesh.visible = op > 0.004;
-
-        if (texturesLoaded && mat.map === null && textures[i]) {
-          mat.map = textures[i];
-          mat.needsUpdate = true;
-        }
 
         const worldProgress = i / (N - 1);
         const proximity = 1 - Math.abs(p - worldProgress) * (N - 1);
@@ -541,22 +505,18 @@ export default function Helix3D({ onWorldChange, onFailure, settings, onSculptur
         mesh.scale.setScalar(scale);
 
         const frameMat = frames[i].material as MeshBasicMaterial;
-        frameMat.opacity = op * 0.4 * glowScale(settingsRef.current.bloom);
+        frameMat.opacity = op * 0.28 * glowScale(settingsRef.current.bloom);
         frames[i].visible = op > 0.01;
         frames[i].scale.setScalar(scale);
 
         const haloMat = halos[i].material as MeshBasicMaterial;
-        haloMat.opacity = op * 0.5 * glowScale(settingsRef.current.bloom);
+        haloMat.opacity = op * 0.45 * glowScale(settingsRef.current.bloom);
         halos[i].scale.setScalar(scale);
 
         const light = worldLights[i];
-        if (light) light.intensity = op * 2.5;
+        if (light) light.intensity = op * 3.0;
 
-        // per-instance sculpture opacity: fade with its world, keep a floor
-        // of 0.25 so nearby worlds keep their sculptures visible.
         if (sculptures) {
-          const opArr = sculptures.instanceColor;
-          void opArr;
           sculptureOpacities[i] = op;
         }
       }
@@ -568,7 +528,6 @@ export default function Helix3D({ onWorldChange, onFailure, settings, onSculptur
         mat.opacity = strongest * (inJourney ? 1 : 0.12);
         sculptures.visible = mat.opacity > 0.01;
       }
-      texturesLoaded = false;
 
       const glow = settingsRef.current.bloom ? 1 : 0.35;
       const motesOn = settingsRef.current.particles !== false;
@@ -613,7 +572,6 @@ export default function Helix3D({ onWorldChange, onFailure, settings, onSculptur
       onScreenObserver?.disconnect();
       geometrySet.forEach((g) => g.dispose());
       materialSet.forEach((m) => m.dispose());
-      textures.forEach((tex) => tex?.dispose());
       scene.clear();
       r.dispose();
       r.forceContextLoss();
