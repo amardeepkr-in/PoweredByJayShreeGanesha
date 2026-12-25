@@ -3,20 +3,15 @@ import {
   WORLDS,
   SIDE_DIRS,
   ORBIT_ORDER,
-  sideSrc,
   sideLabel,
   type SideDir,
 } from "../data/worlds";
+import { WORLD_SCULPT_MATERIALS } from "./ganeshaModel";
+import SculptureStage3D from "./SculptureStage3D";
 import { useInView } from "../hooks/useInView";
 
 interface SidesExplorerProps {
   onOpenLightbox: (index: number) => void;
-}
-
-interface Frame {
-  src: string;
-  alt: string;
-  seq: number;
 }
 
 type PlayMode = null | "orbit" | "tour";
@@ -24,28 +19,25 @@ type PlayMode = null | "orbit" | "tour";
 const N = WORLDS.length;
 const pad = (n: number) => String(n).padStart(2, "0");
 
-const frameFor = (world: number, dir: SideDir, seq: number): Frame => {
-  const w = WORLDS[world];
-  return {
-    src: sideSrc(w.id, dir),
-    alt: `${w.name} — ${sideLabel(dir)} side (${w.era})`,
-    seq,
-  };
+const COMPASS_CAMERA: Record<SideDir, { yaw: number; pitch: number; zoom: number }> = {
+  C: { yaw: 0, pitch: 0.14, zoom: 11.8 },
+  S: { yaw: 0, pitch: 0.04, zoom: 11.2 },
+  SE: { yaw: Math.PI * 0.25, pitch: 0.1, zoom: 11.4 },
+  E: { yaw: Math.PI * 0.5, pitch: 0.14, zoom: 11.8 },
+  NE: { yaw: Math.PI * 0.75, pitch: 0.18, zoom: 12.0 },
+  N: { yaw: Math.PI, pitch: 0.2, zoom: 12.2 },
+  NW: { yaw: -Math.PI * 0.75, pitch: 0.18, zoom: 12.0 },
+  W: { yaw: -Math.PI * 0.5, pitch: 0.14, zoom: 11.8 },
+  SW: { yaw: -Math.PI * 0.25, pitch: 0.1, zoom: 11.4 },
 };
 
 export default function SidesExplorer({ onOpenLightbox }: SidesExplorerProps) {
   const [world, setWorld] = useState(0);
   const [dir, setDir] = useState<SideDir>("C");
   const [mode, setMode] = useState<PlayMode>(null);
-  const [front, setFront] = useState(0);
-  const [slots, setSlots] = useState<[Frame, Frame]>(() => {
-    const f = frameFor(0, "C", 0);
-    return [f, f];
-  });
 
   const worldRef = useRef(0);
   const dirRef = useRef<SideDir>("C");
-  const seqRef = useRef(0);
   const swallowClick = useRef(false);
   const dragX = useRef<number | null>(null);
   const [shellRef, inView] = useInView<HTMLDivElement>({ threshold: 0.12 });
@@ -56,19 +48,11 @@ export default function SidesExplorer({ onOpenLightbox }: SidesExplorerProps) {
 
   const show = useCallback((w: number, d: SideDir) => {
     const nextWorld = ((w % N) + N) % N;
-    const nextDir = d;
-    const frame = frameFor(nextWorld, nextDir, ++seqRef.current);
     worldRef.current = nextWorld;
-    dirRef.current = nextDir;
-    setSlots((prev) => {
-      const next: [Frame, Frame] = [prev[0], prev[1]];
-      next[front === 0 ? 1 : 0] = frame;
-      return next;
-    });
-    setFront((f) => 1 - f);
+    dirRef.current = d;
     setWorld(nextWorld);
-    setDir(nextDir);
-  }, [front]);
+    setDir(d);
+  }, []);
 
   const stepDir = useCallback(
     (step: number) => {
@@ -101,20 +85,8 @@ export default function SidesExplorer({ onOpenLightbox }: SidesExplorerProps) {
     return () => window.clearTimeout(id);
   }, [mode, world, dir, show, stepDir]);
 
-  // Preload all nine views of the current world.
-  useEffect(() => {
-    const urls = ORBIT_ORDER.map((d) => sideSrc(WORLDS[world].id, d));
-    const imgs = urls.map((u) => {
-      const img = new Image();
-      img.src = u;
-      return img;
-    });
-    return () => {
-      imgs.forEach((img) => {
-        img.src = "";
-      });
-    };
-  }, [world]);
+  const cam = COMPASS_CAMERA[dir];
+  const matName = WORLD_SCULPT_MATERIALS[world]?.name ?? "Cast Bronze";
 
   const stopPlay = useCallback(() => setMode(null), []);
 
@@ -203,43 +175,29 @@ export default function SidesExplorer({ onOpenLightbox }: SidesExplorerProps) {
           className="sides-stage"
           tabIndex={0}
           role="group"
-          aria-roledescription="image viewer"
-          aria-label={`Side explorer: ${wat.name}. Arrow keys step sides, 1 to 9 pick a side, Home returns to the full frame.`}
-          onClick={onStageClick}
+          aria-roledescription="3D sculpture viewer"
+          aria-label={`3D Side explorer: ${wat.name}. Drag to orbit, arrow keys step sides, 1 to 9 pick a side, Home returns to front.`}
           onKeyDown={onKeyDown}
-          onPointerDown={onPointerDown}
-          onPointerUp={onPointerUp}
-          onPointerCancel={() => {
-            dragX.current = null;
-          }}
         >
-          {slots.map((frame, i) => (
-            <img
-              key={frame.seq}
-              src={frame.src}
-              alt={i === front ? frame.alt : ""}
-              aria-hidden={i !== front}
-              className={`sides-img${i === front ? " show" : ""}`}
-              draggable={false}
-              decoding="async"
-              onError={(e) => {
-                const el = e.currentTarget;
-                if (i === front && !el.dataset.fallback) {
-                  el.dataset.fallback = "1";
-                  el.src = `/assets/img/ganesh-${pad(wat.id)}.webp`;
-                }
-              }}
-            />
-          ))}
+          <SculptureStage3D
+            worldIndex={world}
+            targetYaw={cam.yaw}
+            targetPitch={cam.pitch}
+            targetZoom={cam.zoom}
+            wPhase={(world * Math.PI) / 6}
+            interactive={true}
+            motion={true}
+            ariaLabel={`${wat.name} 3D sculpture — ${sideLabel(dir)} side`}
+          />
           <div className="sides-shade" aria-hidden="true" />
-          <div className="sides-badge">{sideLabel(dir)}</div>
+          <div className="sides-badge">{sideLabel(dir)} · {matName}</div>
           <button
             type="button"
             className="sides-open"
             onClick={() => onOpenLightbox(world)}
-            aria-label={`Open ${wat.name} in the lightbox`}
+            aria-label={`Inspect ${wat.name} sculpture full-screen`}
           >
-            Open world
+            Inspect 3D
           </button>
           <div className="sides-caption">
             <span className="sides-dirlabel">

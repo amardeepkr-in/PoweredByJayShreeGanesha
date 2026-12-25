@@ -272,10 +272,11 @@ export default function Helix3D({ onWorldChange, onFailure, settings, onSculptur
     geometrySet.add(ganeshaGeo);
     const ganeshaMat = new MeshStandardMaterial({
       color: 0xffffff,
-      metalness: 0.55,
-      roughness: 0.32,
+      vertexColors: true, // carved patina baked into the geometry
+      metalness: 0.35,
+      roughness: 0.52,
       emissive: 0x1a1030,
-      emissiveIntensity: 0.5,
+      emissiveIntensity: 0.18,
       transparent: true,
       opacity: 0,
     });

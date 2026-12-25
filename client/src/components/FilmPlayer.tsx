@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { WORLDS, IMG, DETAIL, PROLOGUE, EPILOGUE } from "../data/worlds";
+import { WORLDS, PROLOGUE, EPILOGUE } from "../data/worlds";
+import SculptureStage3D from "./SculptureStage3D";
 
 interface FilmScene {
   type: "prologue" | "wide" | "close" | "epilogue";
@@ -9,7 +10,11 @@ interface FilmScene {
   title: string;
   desc: string;
   move: string;
-  img: string;
+  yaw: number;
+  pitch: number;
+  zoom: number;
+  lookY: number;
+  wPhase: number;
 }
 
 const SCENE_DURATIONS: Record<FilmScene["type"], number> = {
@@ -29,11 +34,16 @@ function buildScenes(): FilmScene[] {
       title: "The Cosmic Temple",
       desc: PROLOGUE,
       move: "pull",
-      img: IMG(0),
+      yaw: -0.45,
+      pitch: 0.22,
+      zoom: 13.8,
+      lookY: 3.3,
+      wPhase: 0.35,
     },
   ];
   const pad = (n: number) => String(n).padStart(2, "0");
   WORLDS.forEach((w, i) => {
+    const baseYaw = ((i % 4) - 1.5) * 0.32;
     scenes.push({
       type: "wide",
       world: i,
@@ -42,7 +52,11 @@ function buildScenes(): FilmScene[] {
       title: w.name,
       desc: w.line,
       move: w.move,
-      img: IMG(i),
+      yaw: baseYaw,
+      pitch: 0.14,
+      zoom: 12.2,
+      lookY: 3.3,
+      wPhase: (i * Math.PI) / 6,
     });
     scenes.push({
       type: "close",
@@ -52,18 +66,26 @@ function buildScenes(): FilmScene[] {
       title: w.detailLabel,
       desc: w.detailLine,
       move: w.detailMove,
-      img: DETAIL(i),
+      yaw: baseYaw + (i % 2 === 0 ? 0.52 : -0.52),
+      pitch: i % 3 === 0 ? 0.04 : 0.2,
+      zoom: 7.4,
+      lookY: i % 3 === 0 ? 1.4 : i % 3 === 1 ? 4.8 : 3.2,
+      wPhase: (i * Math.PI) / 6 + 0.85,
     });
   });
   scenes.push({
     type: "epilogue",
-    world: -1,
+    world: 0,
     label: "Epilogue",
     era: "Before Time, again",
     title: "The Cosmic Temple",
     desc: EPILOGUE,
     move: "pull",
-    img: IMG(0),
+    yaw: 0.35,
+    pitch: 0.18,
+    zoom: 14.2,
+    lookY: 3.4,
+    wPhase: Math.PI,
   });
   return scenes;
 }
@@ -282,14 +304,16 @@ export default function FilmPlayer({
         aria-label={`Cutscene film: ${scene.label} — ${scene.title}`}
         onKeyDown={onKeyDown}
       >
-        <img
-          key={sceneIndex}
-          src={scene.img}
-          alt={scene.title}
-          className="film-img"
-          data-move={scene.move}
-          draggable={false}
-          decoding="async"
+        <SculptureStage3D
+          worldIndex={scene.world >= 0 ? scene.world : 0}
+          targetYaw={scene.yaw}
+          targetPitch={scene.pitch}
+          targetZoom={scene.zoom}
+          targetLookY={scene.lookY}
+          wPhase={scene.wPhase}
+          interactive={false}
+          motion={playing}
+          ariaLabel={`3D sculptural scene: ${scene.title}`}
         />
         <div className="film-shade" aria-hidden="true" />
         <div className="film-badge">{scene.label}</div>

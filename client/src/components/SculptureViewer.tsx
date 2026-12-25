@@ -14,7 +14,7 @@ import { BufferGeometry } from "three/src/core/BufferGeometry.js";
 import { BufferAttribute } from "three/src/core/BufferAttribute.js";
 import { Color } from "three/src/math/Color.js";
 import { Clock } from "three/src/core/Clock.js";
-import { SRGBColorSpace } from "three/src/constants.js";
+import { ACESFilmicToneMapping, SRGBColorSpace } from "three/src/constants.js";
 import { WORLDS } from "../data/worlds";
 import { qualityCap } from "../hooks/useSettings";
 import { getGaneshaGeometry } from "./ganeshaModel";
@@ -23,6 +23,7 @@ import { buildTesseractData, projectHyperEdges } from "./sculpture4D";
 interface SculptureViewerProps {
   worldIndex: number;
   onClose: () => void;
+  onStep?: (delta: number) => void;
   motion: boolean;
   quality?: "auto" | "high" | "medium" | "low";
 }
@@ -31,7 +32,7 @@ interface SculptureViewerProps {
  * Full-screen 3D viewer for the sculpted Ganesha model: orbit by drag,
  * zoom by wheel, auto-rotate when motion is on. One shared geometry.
  */
-export default function SculptureViewer({ worldIndex, onClose, motion, quality = "auto" }: SculptureViewerProps) {
+export default function SculptureViewer({ worldIndex, onClose, onStep, motion, quality = "auto" }: SculptureViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragRef = useRef<{ x: number; y: number; rotY: number; rotX: number } | null>(null);
   const pinchRef = useRef<number | null>(null);
@@ -63,6 +64,8 @@ export default function SculptureViewer({ worldIndex, onClose, motion, quality =
     const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qualityCap(quality)));
     renderer.outputColorSpace = SRGBColorSpace;
+    renderer.toneMapping = ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
 
     const scene = new Scene();
     const camera = new PerspectiveCamera(45, 1, 0.1, 100);
@@ -82,9 +85,10 @@ export default function SculptureViewer({ worldIndex, onClose, motion, quality =
 
     const mat = new MeshStandardMaterial({
       color: new Color(WORLDS[worldIndex]?.accent ?? "#d49b4b"),
-      metalness: 0.65,
-      roughness: 0.26,
-      emissive: new Color(WORLDS[worldIndex]?.accent ?? "#d49b4b").multiplyScalar(0.1),
+      vertexColors: true, // carved patina from the shared geometry
+      metalness: 0.42,
+      roughness: 0.45,
+      emissive: new Color(WORLDS[worldIndex]?.accent ?? "#d49b4b").multiplyScalar(0.06),
     });
     const mesh = new Mesh(getGaneshaGeometry(), mat);
     mesh.position.y = 0.15;
@@ -232,9 +236,17 @@ export default function SculptureViewer({ worldIndex, onClose, motion, quality =
       <div className="sculpt-head">
         <div>
           <p className="sculpt-era">{w?.era}</p>
-          <h3>{w?.name}: the sculpture</h3>
+          <h3>{w?.name}</h3>
         </div>
-        <button type="button" className="sculpt-close" aria-label="Close viewer" onClick={onClose} autoFocus>✕</button>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {onStep && (
+            <>
+              <button type="button" className="btn-inline" aria-label="Previous world" onClick={() => onStep(-1)}>← Prev</button>
+              <button type="button" className="btn-inline" aria-label="Next world" onClick={() => onStep(1)}>Next →</button>
+            </>
+          )}
+          <button type="button" className="sculpt-close" aria-label="Close viewer" onClick={onClose} autoFocus>✕</button>
+        </div>
       </div>
       <canvas ref={canvasRef} className="sculpt-canvas" />
       <div className="sculpt-footer">

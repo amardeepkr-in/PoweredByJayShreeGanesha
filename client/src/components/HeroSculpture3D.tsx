@@ -114,9 +114,11 @@ export default function HeroSculpture3D({
     // Cast-bronze Ganesha sculpture
     const bronzeMat = new MeshStandardMaterial({
       color: 0xd49b4b,
-      metalness: 0.72,
-      roughness: 0.28,
+      vertexColors: true, // carved patina baked into the geometry
+      metalness: 0.5,
+      roughness: 0.44,
       emissive: 0x261708,
+      emissiveIntensity: 0.6,
     });
     const idol = new Mesh(getGaneshaGeometry(), bronzeMat);
     idol.position.y = 0.14;
