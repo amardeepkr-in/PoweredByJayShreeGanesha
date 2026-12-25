@@ -16,7 +16,7 @@ import "./App.css";
 // Three.js is only fetched when the journey section mounts.
 const HelixLazy = lazy(() => import("./components/Helix3D"));
 import SettingsPanel from "./components/SettingsPanel";
-const SculptureViewer = lazy(() => import("./components/SculptureViewer"));
+import SculptureViewer from "./components/SculptureViewer";
 import { useSettings } from "./hooks/useSettings";
 
 const N = WORLDS.length;
@@ -414,14 +414,12 @@ export default function App() {
       <Footer />
 
       {sculptureIndex !== null && (
-        <Suspense fallback={null}>
-          <SculptureViewer
-            worldIndex={sculptureIndex}
-            motion={settings.motion}
-            quality={settings.quality}
-            onClose={() => setSculptureIndex(null)}
-          />
-        </Suspense>
+        <SculptureViewer
+          worldIndex={sculptureIndex}
+          motion={settings.motion}
+          quality={settings.quality}
+          onClose={() => setSculptureIndex(null)}
+        />
       )}
 
       <SettingsPanel settings={settings} onPatch={patchSettings} onReset={resetSettings} />
