@@ -44,16 +44,14 @@ export default function About() {
   return (
     <div className="about-wrap">
       <div className="about-intro">
-        <p className="about-kicker">The Mandala Engine</p>
+        <p className="about-kicker">Architecture</p>
         <h3 className="about-title">
-          One corridor, twelve worlds, built to be walked.
+          Twelve worlds, one shared sculptural geometry
         </h3>
         <p className="about-body">
-          This project began as a single scroll page and grew into a small engine:
-          a film player, a side explorer, a WebGL helix and a 3D ring — all
-          driven by the same twelve artworks. The Mandala Engine is the
-          modernised build. The original vanilla page still lives at the site
-          root.
+          Each gate is rendered from the same procedural Ganesha mesh and 4D
+          tesseract projection, paired with twenty-six cutscenes and 108
+          compass views.
         </p>
         <div className="about-stack" aria-label="Technology stack">
           {STACK.map(([name, role]) => (

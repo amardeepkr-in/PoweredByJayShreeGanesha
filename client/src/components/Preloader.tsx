@@ -9,10 +9,11 @@ export default function Preloader({ onDone }: PreloaderProps) {
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
-    let timer = 0;
+    const timers = new Set<number>();
+    let cleanup = () => {};
     const lift = () => {
       setLeaving(true);
-      timer = window.setTimeout(() => onDone?.(), 520);
+      timers.add(window.setTimeout(() => onDone?.(), 520));
     };
 
     const maxWait = window.setTimeout(lift, 1200);
@@ -20,15 +21,21 @@ export default function Preloader({ onDone }: PreloaderProps) {
       window.clearTimeout(maxWait);
       lift();
     } else {
-      window.addEventListener("load", () => {
+      const onLoad = () => {
         window.clearTimeout(maxWait);
         lift();
-      }, { once: true });
+      };
+      window.addEventListener("load", onLoad, { once: true });
+      const prevCleanup = cleanup;
+      cleanup = () => {
+        window.removeEventListener("load", onLoad);
+        prevCleanup();
+      };
     }
 
     return () => {
-      window.clearTimeout(maxWait);
-      window.clearTimeout(timer);
+      cleanup();
+      timers.forEach((t) => window.clearTimeout(t));
     };
   }, [onDone]);
 

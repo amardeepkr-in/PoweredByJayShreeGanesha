@@ -1,43 +1,49 @@
-/* Design tokens + base reset for the Mandala Engine client. */
+/* Design tokens + base reset for the Mandala Engine client.
+ * World: Carved obsidian, temple stone, and cast bronze. */
 :root {
-  /* Core palette */
-  --bg: #070614;
-  --bg-2: #0c0a20;
-  --bg-3: #120f2b;
-  --ink: #f3eefc;
-  --ink-soft: #c9c1de;
-  --muted: #8d85a8;
-  --line: rgba(255, 255, 255, 0.09);
-  --line-strong: rgba(255, 255, 255, 0.16);
+  /* Warm obsidian neutral ramp */
+  --bg: #0f0e0d;
+  --bg-2: #161513;
+  --bg-3: #1f1d1a;
+  --ink: #efe9de;
+  --ink-soft: #aaa398;
+  --muted: #8a847a;
+  --line: rgba(239, 233, 222, 0.08);
+  --line-strong: rgba(239, 233, 222, 0.16);
 
-  /* Brand accents */
-  --saffron: #ff9933;
-  --gold: #ffd98a;
-  --lotus: #e0609a;
-  --teal: #2ec4a6;
-  --violet: #8a7cff;
-  --accent: #e0609a;
+  /* Cast bronze & temple gold accent */
+  --saffron: #d49b4b;
+  --gold: #e8b86d;
+  --lotus: #c97b63;
+  --teal: #4cc38a;
+  --violet: #a89f91;
+  --accent: #d49b4b;
 
-  /* Shape + type */
-  --radius-sm: 10px;
-  --radius: 16px;
-  --radius-lg: 24px;
-  --radius-pill: 999px;
-  --font-display: "Cormorant Garamond", "Iowan Old Style", "Palatino Linotype",
-    Palatino, Georgia, "Times New Roman", serif;
+  /* Nested radius & type */
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 8px;
+  --font-display: "Instrument Serif", "Cormorant Garamond", Georgia, serif;
   --font-body: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
     Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas,
-    monospace;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", "Cascadia Code", Menlo,
+    Consolas, monospace;
 
-  /* Elevation + motion */
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.25);
-  --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.4), 0 24px 64px rgba(0, 0, 0, 0.45);
+  /* Depth + motion */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.28);
+  --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.45), 0 24px 64px rgba(0, 0, 0, 0.45);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --nav-h: 64px;
 
   color-scheme: dark;
+}
+
+:root[data-theme="dim"] {
+  --bg: #161513;
+  --bg-2: #1c1a18;
+  --bg-3: #262421;
 }
 
 *,
@@ -196,21 +202,28 @@ ol {
   transition:transform .25s cubic-bezier(.22,.61,.36,1);box-shadow:0 2px 6px rgba(0,0,0,.4)}
 .toggle.on .toggle-knob{transform:translateX(20px)}
 .settings-reset{width:100%;margin-top:14px;justify-content:center;font-size:12.5px}
+.settings-body{display:flex;flex-direction:column}
+.settings-volume{padding-top:10px}
+.settings-volume input[type=range]{width:100%;margin-top:8px;accent-color:#ffd98a;cursor:pointer}
+.settings-volume input[type=range]:disabled{opacity:.4;cursor:not-allowed}
+.settings-note{margin-top:10px;font-size:10.5px;color:rgba(246,241,231,.45);text-align:center}
+
+/* Dim theme: softened background, gentler contrast. */
+html[data-theme=dim]{
+  --bg:#14121f;--bg-2:#1a1728;--bg-3:#211d33;
+  --ink:#e9e4f2;--ink-soft:#c2bad2;--muted:#8a8399;
+  --line:rgba(255,255,255,.07);--line-strong:rgba(255,255,255,.12);
+}
+html[data-theme=dim] body{filter:saturate(.85)}
 
 /* ---------- Sculpture 3D viewer ---------- */
-.sculpt-viewer{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;
-  background:radial-gradient(80% 70% at 50% 40%,rgba(20,14,40,.96),rgba(6,5,15,.98));
-  backdrop-filter:blur(14px);animation:settingsIn .3s cubic-bezier(.22,.61,.36,1) both}
-.sculpt-head{display:flex;align-items:center;justify-content:space-between;
-  padding:18px clamp(18px,4vw,48px);border-bottom:1px solid rgba(255,217,138,.18)}
-.sculpt-era{font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--gold,#ffd98a)}
-.sculpt-head h3{font-size:clamp(18px,2.6vw,28px);margin:2px 0 0;
-  font-family:var(--serif,"Cormorant Garamond",Georgia,serif);font-weight:500}
-.sculpt-close{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,217,138,.35);
-  font-size:16px;display:grid;place-items:center;transition:all .25s;color:#f6f1e7}
-.sculpt-close:hover{border-color:var(--gold,#ffd98a);color:var(--gold,#ffd98a);transform:rotate(90deg)}
+.sculpt-viewer{position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;background:rgba(15,14,13,.96);backdrop-filter:blur(16px)}
+.sculpt-head{display:flex;align-items:center;justify-content:space-between;padding:16px clamp(16px,4vw,40px);border-bottom:1px solid var(--line)}
+.sculpt-era{font-family:var(--font-mono);font-size:12px;color:var(--gold)}
+.sculpt-head h3{font-family:var(--font-display);font-size:clamp(20px,2.4vw,28px);font-weight:400;margin:2px 0 0;color:var(--ink)}
+.sculpt-close{width:40px;height:40px;border-radius:8px;border:1px solid var(--line-strong);background:var(--bg-2);color:var(--ink);font-size:16px;display:grid;place-items:center;transition:background-color .16s var(--ease-out),border-color .16s var(--ease-out)}
+.sculpt-close:hover{border-color:var(--saffron);background:var(--bg-3)}
 .sculpt-canvas{flex:1;width:100%;min-height:0;cursor:grab;touch-action:none}
 .sculpt-canvas:active{cursor:grabbing}
-.sculpt-hint{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);
-  font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:rgba(246,241,231,.55);
-  white-space:nowrap;text-shadow:0 1px 10px #000;pointer-events:none}
+.sculpt-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px clamp(16px,4vw,40px);border-top:1px solid var(--line);background:var(--bg-2)}
+.sculpt-hint{font-size:12px;color:var(--muted);margin:0}

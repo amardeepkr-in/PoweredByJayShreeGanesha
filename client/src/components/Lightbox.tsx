@@ -15,6 +15,8 @@ export default function Lightbox({ index, onClose, onStep }: LightboxProps) {
   const w = WORLDS[index];
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -200,14 +202,28 @@ export default function Lightbox({ index, onClose, onStep }: LightboxProps) {
           }}
         >
           <img
+            key={w.id}
             src={IMG(w.id, "img")}
             alt={`${w.name} — ${w.era}`}
             className="lb-img"
             style={{
               transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+              opacity: loaded ? 1 : 0,
             }}
             draggable={false}
+            onLoad={() => setLoaded(true)}
+            onError={() => setFailed(true)}
           />
+          {!loaded && !failed && (
+            <div className="lb-loading" role="status">
+              Loading {w.name}…
+            </div>
+          )}
+          {failed && (
+            <div className="lb-loading lb-failed" role="alert">
+              This world’s image could not load.
+            </div>
+          )}
         </div>
 
         <div className="lb-meta">
@@ -242,6 +258,14 @@ export default function Lightbox({ index, onClose, onStep }: LightboxProps) {
             <button type="button" onClick={() => applyZoom(1)} disabled={zoom === 1}>
               Reset
             </button>
+            <a
+              className="lb-download"
+              href={IMG(w.id, "img")}
+              download={`ganesh-${String(w.id).padStart(2, "0")}.webp`}
+              aria-label={`Download ${w.name} image`}
+            >
+              ↓ Save
+            </a>
           </div>
         </div>
       </div>

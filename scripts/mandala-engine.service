@@ -1,0 +1,41 @@
+# systemd unit for the Mandala Engine server — true 24/7 operation.
+#
+# Install (as root):
+#   sudo cp scripts/mandala-engine.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now mandala-engine
+#
+# Set the admin password in an environment file instead of hardcoding it:
+#   sudo mkdir -p /etc/mandala-engine
+#   echo 'ADMIN_PASSWORD=your-secret' | sudo tee /etc/mandala-engine/env
+#   sudo chmod 600 /etc/mandala-engine/env
+#
+# Logs:  journalctl -u mandala-engine -f
+# State: restarts automatically after crashes and reboots.
+
+[Unit]
+Description=Mandala Engine server (Jay Shree Ganesha)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Adjust these two paths to your checkout and bun location.
+WorkingDirectory=/home/dev/PROJECTS/poweredbyjayshreeganesha/server
+ExecStart=/usr/bin/env bun run index.ts
+EnvironmentFile=-/etc/mandala-engine/env
+Environment=PORT=4000
+Restart=always
+RestartSec=3
+# Never restart faster than ~3x in 60s when genuinely crashing.
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/home/dev/PROJECTS/poweredbyjayshreeganesha/server/data
+
+[Install]
+WantedBy=multi-user.target

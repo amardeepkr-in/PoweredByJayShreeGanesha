@@ -43,12 +43,17 @@ interface Helix3DProps {
   /** Called when WebGL cannot start, so the caller can show a static fallback. */
   onFailure?: () => void;
   /** Live settings. Read every frame; changes apply without remounting. */
-  settings?: { motion: boolean; bloom: boolean; quality: "auto" | "high" | "medium" | "low" };
+  settings?: {
+    motion: boolean;
+    bloom: boolean;
+    particles?: boolean;
+    quality: "auto" | "high" | "medium" | "low";
+  };
   /** Fired when a sculpture is clicked (raycast against the InstancedMesh). */
   onSculptureClick?: (worldIndex: number) => void;
 }
 
-const SETTINGS_DEFAULTS = { motion: true, bloom: true, quality: "auto" as const };
+const SETTINGS_DEFAULTS = { motion: true, bloom: true, particles: true, quality: "auto" as const };
 
 function roundedRectShape(w: number, h: number, r: number): Shape {
   const s = new Shape();
@@ -81,7 +86,7 @@ const CONFIG = {
   MAX_PIXEL_RATIO: 2,
 };
 
-const BG = 0x06050f;
+const BG = 0x0f0e0d;
 
 const QUALITY_CAP = {
   high: 2,
@@ -565,9 +570,12 @@ export default function Helix3D({ onWorldChange, onFailure, settings, onSculptur
       texturesLoaded = false;
 
       const glow = settingsRef.current.bloom ? 1 : 0.35;
+      const motesOn = settingsRef.current.particles !== false;
+      motesA.visible = motesOn;
+      motesB.visible = motesOn;
       motesA.rotation.y = t * 0.05 * (settingsRef.current.motion ? 1 : 0);
       motesB.rotation.y = -t * 0.035 * (settingsRef.current.motion ? 1 : 0);
-      motesA.position.y = Math.sin(t * 0.3) * 0.6;
+      motesA.position.y = motesOn ? Math.sin(t * 0.3) * 0.6 : 0;
       axisMat.opacity = (0.22 + Math.sin(t * 1.4) * 0.06) * glow;
 
       r.render(scene, camera);

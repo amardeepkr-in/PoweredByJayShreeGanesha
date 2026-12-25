@@ -2,73 +2,134 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>ADS — Powered by Jay Shree Ganesha</title>
+<title>Ad slots — Jay Shree Ganesha</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="nav" id="nav">
-  <a class="brand" href="/#top">
-    <span class="brand-om">ॐ</span>
-    <span class="brand-text">Powered by <em>Jay Shree Ganesha</em></span>
+  <a class="brand" href="/">
+    <svg class="brand-mark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.5" />
+      <rect x="8" y="8" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.5" />
+      <line x1="4" y1="4" x2="8" y2="8" stroke="currentColor" stroke-width="1.5" />
+      <line x1="20" y1="4" x2="16" y2="8" stroke="currentColor" stroke-width="1.5" />
+      <line x1="4" y1="20" x2="8" y2="16" stroke="currentColor" stroke-width="1.5" />
+      <line x1="20" y1="20" x2="16" y2="16" stroke="currentColor" stroke-width="1.5" />
+    </svg>
+    <span class="brand-text">
+      <b>Jay Shree Ganesha</b>
+      <small>Mandala Engine</small>
+    </span>
   </a>
   <nav class="nav-links" id="nav-links" aria-label="Primary">
+    <a href="/#film">Film</a>
     <a href="/#sides">Sides</a>
-    <a href="/#journey">Spiral</a>
+    <a href="/#journey">Journey</a>
     <a href="/#gallery">Ring</a>
-    <a href="/#about">About</a>
-    <a href="url-shortener.html">URL Shortener</a>
-    <a href="ads.html">ADS</a>
+    <a href="/url-shortener">Shortener</a>
+    <a href="/ads">Ad slots</a>
+    <a href="/admin">Admin</a>
   </nav>
-  <button class="nav-burger" id="nav-burger" aria-label="Menu" aria-expanded="false" aria-controls="nav-links"><span></span><span></span></button>
+  <button type="button" class="nav-burger" id="nav-burger" aria-label="Menu" aria-expanded="false" aria-controls="nav-links"><span></span><span></span><span></span></button>
 </header>
 
 <main id="main">
-  <span id="top"></span>
-
-  <section class="hero" id="hero">
-    <div class="hero-content">
-      <p class="hero-kicker">ADS — Advertisements</p>
-      <h1 class="hero-title"><span class="line">Ads are OK</span></h1>
-      <p class="hero-sub">This page demonstrates that advertisements are acceptable on the site.</p>
-      <div class="hero-cta">
-        <p>Ad placeholders are shown below. No intrusive tracking is used.</p>
-      </div>
+  <section class="page-hero">
+    <div>
+      <p class="page-kicker">Mandala Engine · Ad slots</p>
+      <h1 class="page-title">Ad slots</h1>
+      <p class="page-sub">Sponsored placements served from the site database. No third-party trackers or fingerprinting — only click counts are recorded.</p>
+    </div>
+    <div class="emblem-4d" aria-hidden="true">
+      <canvas id="emblem-4d-canvas"></canvas>
     </div>
   </section>
 
-  <section class="ads-section" id="ads-section">
-    <div class="section-head">
-      <p class="eyebrow">Ad Slots</p>
-      <h2 class="section-title">Available ad spaces</h2>
-    </div>
-    <div class="ad-grid">
-      <div class="ad-slot" id="ad-slot-1" aria-label="Ad slot 1">
-        <p>Ad 1 — 300×250</p>
-      </div>
-      <div class="ad-slot" id="ad-slot-2" aria-label="Ad slot 2">
-        <p>Ad 2 — 728×90</p>
-      </div>
-      <div class="ad-slot" id="ad-slot-3" aria-label="Ad slot 3">
-        <p>Ad 3 — 160×600</p>
-      </div>
-    </div>
-    <p class="ads-note">All ads are labeled "ADS" and respect user privacy.</p>
-  </section>
+  <div class="page-wrap">
+    <section class="ad-grid" id="ad-grid">
+      <p class="empty-note" id="ads-loading">Loading ad slots...</p>
+    </section>
+    <p class="ads-note">All slots are labeled ADS and managed from the admin control room.</p>
+  </div>
 </main>
 
 <footer class="footer">
-  <div class="footer-brand"><span class="brand-om">ॐ</span> Powered by <em>Jay Shree Ganesha</em></div>
+  <div class="footer-brand">
+    <b>Jay Shree Ganesha</b>
+  </div>
   <nav class="footer-links" aria-label="Footer">
-    <a href="/#sides">Sides</a>
-    <a href="/#journey">Spiral</a>
-    <a href="/#gallery">Ring</a>
-    <a href="/#about">About</a>
-    <a href="url-shortener.html">URL Shortener</a>
-    <a href="ads.html">ADS</a>
+    <a href="/">Home</a>
+    <a href="/url-shortener">Shortener</a>
+    <a href="/ads">Ad slots</a>
+    <a href="/admin">Admin</a>
   </nav>
-  <p class="footer-note">The Mandala Engine · WebGL via three.js · twelve worlds, one mouse.</p>
+  <p>Mandala Engine · 3D &amp; 4D</p>
 </footer>
+
+<script src="/css/site.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  const grid = document.getElementById("ad-grid");
+
+  function esc(s) {
+    const d = document.createElement("div");
+    d.textContent = String(s ?? "");
+    return d.innerHTML;
+  }
+
+  function render(ads) {
+    grid.innerHTML = "";
+    if (!ads.length) {
+      const p = document.createElement("p");
+      p.className = "empty-note";
+      p.textContent = "No active ad slots right now.";
+      grid.appendChild(p);
+      return;
+    }
+    for (const ad of ads) {
+      const slot = document.createElement("article");
+      slot.className = "ad-slot";
+      slot.setAttribute("aria-label", "Advertisement: " + ad.title);
+      const isLink = ad.url && ad.url !== "#";
+      const head =
+        '<div class="ad-slot-head"><span>ADS</span><span>' + esc(ad.size) + "</span></div>";
+      const body =
+        '<div><h2 class="ad-title">' + esc(ad.title) + "</h2>" +
+        (ad.description ? '<p class="ad-desc">' + esc(ad.description) + "</p>" : "") +
+        "</div>";
+      if (isLink) {
+        slot.innerHTML =
+          head +
+          '<a href="' + esc(ad.url) + '" target="_blank" rel="noopener sponsored nofollow" data-ad-id="' + ad.id + '">' +
+          body + "</a>";
+      } else {
+        slot.innerHTML = head + body;
+      }
+      grid.appendChild(slot);
+    }
+  }
+
+  grid.addEventListener("click", (e) => {
+    const a = e.target.closest("a[data-ad-id]");
+    if (!a) return;
+    const id = a.getAttribute("data-ad-id");
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon("/api/ads/" + id + "/click");
+    } else {
+      fetch("/api/ads/" + id + "/click", { method: "POST", keepalive: true }).catch(() => {});
+    }
+  });
+
+  fetch("/api/ads")
+    .then((r) => r.json())
+    .then((data) => render(Array.isArray(data.ads) ? data.ads : []))
+    .catch(() => render([]));
+})();
+</script>
 </body>
 </html>

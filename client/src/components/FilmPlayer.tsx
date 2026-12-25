@@ -77,16 +77,29 @@ interface FilmPlayerProps {
   /** When false, playing still advances manually but auto-advance pauses. */
   autoTour?: boolean;
   onAutoTourChange?: (v: boolean) => void;
+  /** Initial captions state from the site settings. */
+  captionsDefault?: boolean;
 }
 
-export default function FilmPlayer({ onOpenLightbox, autoTour = true, onAutoTourChange }: FilmPlayerProps) {
+export default function FilmPlayer({
+  onOpenLightbox,
+  autoTour = true,
+  onAutoTourChange,
+  captionsDefault = true,
+}: FilmPlayerProps) {
   const [sceneIndex, setSceneIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [captions, setCaptions] = useState(true);
+  const [captions, setCaptions] = useState(captionsDefault);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
+  const progressRef = useRef<HTMLSpanElement>(null);
   const remainingRef = useRef(SCENE_DURATIONS[FILM_SCENES[0].type]);
+  // Bumped when the user seeks so the timers re-arm from the new budget.
+  const [seekTick, setSeekTick] = useState(0);
+  // Throttled elapsed-seconds mirror for the a11y slider values.
+  const [elapsed, setElapsed] = useState(0);
+  const [elapsedScene, setElapsedScene] = useState(0);
 
   const scene = FILM_SCENES[sceneIndex];
   const dwell = SCENE_DURATIONS[scene.type];
@@ -96,6 +109,7 @@ export default function FilmPlayer({ onOpenLightbox, autoTour = true, onAutoTour
   // Reset the dwell budget whenever the scene changes.
   useEffect(() => {
     remainingRef.current = SCENE_DURATIONS[FILM_SCENES[sceneIndex].type];
+    if (progressRef.current) progressRef.current.style.transform = "scaleX(0)";
   }, [sceneIndex]);
 
   // Autoplay timer: consumes `remainingRef`, pauses and resumes cleanly.
@@ -117,7 +131,32 @@ export default function FilmPlayer({ onOpenLightbox, autoTour = true, onAutoTour
       window.clearTimeout(id);
       remainingRef.current = Math.max(0, budget - (performance.now() - startedAt));
     };
-  }, [playing, sceneIndex, dwell, autoTour]);
+  }, [playing, sceneIndex, dwell, autoTour, seekTick]);
+
+  // Smooth progress bar: writes the transform directly each frame while the
+  // dwell timer runs, so the bar moves continuously instead of per-scene CSS.
+  useEffect(() => {
+    if (!playing || !autoTour) return;
+    const total = dwell;
+    const start = performance.now();
+    const base = Math.max(0, total - remainingRef.current);
+    let raf = 0;
+    let lastSync = 0;
+    const tick = (now: number) => {
+      const e = Math.min(total, base + (now - start));
+      if (progressRef.current) {
+        progressRef.current.style.transform = `scaleX(${e / total})`;
+      }
+      if (now - lastSync > 500) {
+        lastSync = now;
+        setElapsed(e);
+        setElapsedScene(sceneIndex);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [playing, autoTour, sceneIndex, dwell, seekTick]);
 
   // Preload the next scene's image.
   useEffect(() => {
@@ -159,6 +198,20 @@ export default function FilmPlayer({ onOpenLightbox, autoTour = true, onAutoTour
     setSceneIndex(0);
     setPlaying(true);
   }, []);
+
+  // Click-to-seek on the progress track: jump within the current scene.
+  const seek = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const frac = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+      remainingRef.current = Math.max(0, dwell * (1 - frac));
+      if (progressRef.current) {
+        progressRef.current.style.transform = `scaleX(${frac})`;
+      }
+      setSeekTick((t) => t + 1);
+    },
+    [dwell]
+  );
 
   const toggleFullscreen = useCallback(async () => {
     const stage = stageRef.current;
@@ -215,6 +268,8 @@ export default function FilmPlayer({ onOpenLightbox, autoTour = true, onAutoTour
   );
 
   const finished = sceneIndex >= LAST_SCENE && !playing;
+  // Elapsed seconds shown to assistive tech; stale after a scene change.
+  const shownElapsed = elapsedScene === sceneIndex ? elapsed : 0;
 
   return (
     <div className="film-shell" style={style}>
@@ -277,11 +332,17 @@ export default function FilmPlayer({ onOpenLightbox, autoTour = true, onAutoTour
           Scene {String(sceneIndex + 1).padStart(2, "0")} / {FILM_SCENES.length}
         </div>
 
-        <div className="film-progress" aria-hidden="true">
-          <span
-            key={sceneIndex}
-            className={`film-progress-fill${playing ? " running" : ""}`}
-          />
+        <div
+          className="film-progress"
+          role="slider"
+          aria-label="Scene progress — click to seek"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(dwell / 1000)}
+          aria-valuenow={Math.round(shownElapsed / 1000)}
+          aria-valuetext={`${Math.round(shownElapsed / 1000)} of ${Math.round(dwell / 1000)} seconds`}
+          onClick={seek}
+        >
+          <span ref={progressRef} className="film-progress-fill" />
         </div>
 
         <div className="film-controls" role="toolbar" aria-label="Film controls">

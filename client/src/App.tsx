@@ -24,7 +24,12 @@ const N = WORLDS.length;
 interface JourneySectionProps {
   onOpenLightbox: (index: number) => void;
   onSculptureClick?: (index: number) => void;
-  settings?: { motion: boolean; bloom: boolean; quality: "auto" | "high" | "medium" | "low" };
+  settings?: {
+    motion: boolean;
+    bloom: boolean;
+    particles: boolean;
+    quality: "auto" | "high" | "medium" | "low";
+  };
 }
 
 function JourneySection({ onOpenLightbox, onSculptureClick, settings }: JourneySectionProps) {
@@ -226,7 +231,22 @@ function JourneySection({ onOpenLightbox, onSculptureClick, settings }: JourneyS
 }
 
 /** Soft synthesized drone — no audio files, single shared AudioContext. */
-function AmbientTone({ enabled }: { enabled: boolean }) {
+function AmbientTone({ enabled, volume }: { enabled: boolean; volume: number }) {
+  const volumeRef = useRef(volume);
+  const gainRef = useRef<GainNode | null>(null);
+  useEffect(() => {
+    volumeRef.current = volume;
+  }, [volume]);
+
+  // Live volume changes glide the master gain without restarting the drone.
+  useEffect(() => {
+    const ctxGain = gainRef.current;
+    if (!ctxGain || !enabled) return;
+    const target = 0.05 * Math.max(0, Math.min(1, volume));
+    ctxGain.gain.cancelScheduledValues(ctxGain.context.currentTime);
+    ctxGain.gain.linearRampToValueAtTime(target, ctxGain.context.currentTime + 0.25);
+  }, [volume, enabled]);
+
   useEffect(() => {
     if (!enabled) return;
     let ctx: AudioContext | null = null;
@@ -237,6 +257,7 @@ function AmbientTone({ enabled }: { enabled: boolean }) {
       master = ctx.createGain();
       master.gain.value = 0;
       master.connect(ctx.destination);
+      gainRef.current = master;
       const freqs = [110, 165, 220]; // A2, E3, A3 — open fifth drone
       freqs.forEach((f, i) => {
         const o = ctx!.createOscillator();
@@ -257,11 +278,13 @@ function AmbientTone({ enabled }: { enabled: boolean }) {
       lfo.connect(lfoGain);
       lfoGain.connect(master.gain);
       lfo.start();
-      master.gain.linearRampToValueAtTime(0.05, ctx.currentTime + 2.5);
+      const peak = 0.05 * Math.max(0, Math.min(1, volumeRef.current));
+      master.gain.linearRampToValueAtTime(peak, ctx.currentTime + 2.5);
     } catch {
       /* audio unavailable */
     }
     return () => {
+      gainRef.current = null;
       try {
         if (ctx && master) master.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.6);
         const closeAt = ctx ? ctx.currentTime + 0.7 : 0;
@@ -295,13 +318,16 @@ export default function App() {
       <Nav />
 
       <main id="main">
-        <Hero />
+        <Hero
+          motion={settings.motion}
+          onInspectSculpture={() => setSculptureIndex(0)}
+        />
 
         <section id="film" className="section film-section">
           <div className="section-head">
             <p className="section-kicker">01 · The film</p>
             <h2 className="section-title">
-              Twelve gates, <em>twenty-six scenes</em>
+              Twelve gates, twenty-six scenes
             </h2>
             <p className="section-sub">
               A prologue, twelve wide shots with twelve close-up inserts, and an
@@ -309,7 +335,12 @@ export default function App() {
             </p>
           </div>
           <ErrorBoundary>
-            <FilmPlayer onOpenLightbox={openLightbox} autoTour={settings.autoTour} onAutoTourChange={(v) => patchSettings({ autoTour: v })} />
+            <FilmPlayer
+              onOpenLightbox={openLightbox}
+              autoTour={settings.autoTour}
+              onAutoTourChange={(v) => patchSettings({ autoTour: v })}
+              captionsDefault={settings.captions}
+            />
           </ErrorBoundary>
         </section>
 
@@ -317,7 +348,7 @@ export default function App() {
           <div className="section-head">
             <p className="section-kicker">02 · The sides</p>
             <h2 className="section-title">
-              Every world, <em>every side</em>
+              Every world, every side
             </h2>
             <p className="section-sub">
               Nine views per gate — eight compass cuts and the full frame. One
@@ -333,7 +364,7 @@ export default function App() {
           <div className="journey-intro-inner">
             <p className="section-kicker">03 · The journey</p>
             <h2 className="section-title">
-              Take the <em>spiral</em> down
+              Take the spiral down
             </h2>
             <p className="section-sub">
               Scroll to fall through the twelve worlds. Or enter story mode and
@@ -345,14 +376,19 @@ export default function App() {
         <JourneySection
           onOpenLightbox={openLightbox}
           onSculptureClick={setSculptureIndex}
-          settings={{ motion: settings.motion, bloom: settings.bloom, quality: settings.quality }}
+          settings={{
+            motion: settings.motion,
+            bloom: settings.bloom,
+            particles: settings.particles,
+            quality: settings.quality,
+          }}
         />
 
         <section id="gallery" className="section gallery-section">
           <div className="section-head">
             <p className="section-kicker">04 · The ring</p>
             <h2 className="section-title">
-              The <em>3D ring</em>
+              The 3D ring
             </h2>
             <p className="section-sub">
               Drag or use ←/→ to spin twelve cards in a circle. Enter or click
@@ -368,7 +404,7 @@ export default function App() {
           <div className="section-head">
             <p className="section-kicker">05 · About</p>
             <h2 className="section-title">
-              Inside the <em>Mandala Engine</em>
+              Inside the Mandala Engine
             </h2>
           </div>
           <About />
@@ -382,13 +418,14 @@ export default function App() {
           <SculptureViewer
             worldIndex={sculptureIndex}
             motion={settings.motion}
+            quality={settings.quality}
             onClose={() => setSculptureIndex(null)}
           />
         </Suspense>
       )}
 
       <SettingsPanel settings={settings} onPatch={patchSettings} onReset={resetSettings} />
-      <AmbientTone enabled={settings.sound} />
+      <AmbientTone enabled={settings.sound} volume={settings.volume} />
 
       {lightboxIndex !== null && (
         <Lightbox

@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Admin — Jay Shree Ganesha</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="nav" id="nav">
+  <a class="brand" href="/">
+    <svg class="brand-mark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.5" />
+      <rect x="8" y="8" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.5" />
+      <line x1="4" y1="4" x2="8" y2="8" stroke="currentColor" stroke-width="1.5" />
+      <line x1="20" y1="4" x2="16" y2="8" stroke="currentColor" stroke-width="1.5" />
+      <line x1="4" y1="20" x2="8" y2="16" stroke="currentColor" stroke-width="1.5" />
+      <line x1="20" y1="20" x2="16" y2="16" stroke="currentColor" stroke-width="1.5" />
+    </svg>
+    <span class="brand-text">
+      <b>Jay Shree Ganesha</b>
+      <small>Mandala Engine</small>
+    </span>
+  </a>
+  <nav class="nav-links" id="nav-links" aria-label="Primary">
+    <a href="/#film">Film</a>
+    <a href="/#sides">Sides</a>
+    <a href="/#journey">Journey</a>
+    <a href="/#gallery">Ring</a>
+    <a href="/url-shortener">Shortener</a>
+    <a href="/ads">Ad slots</a>
+    <a href="/admin">Admin</a>
+  </nav>
+  <button type="button" class="nav-burger" id="nav-burger" aria-label="Menu" aria-expanded="false" aria-controls="nav-links"><span></span><span></span><span></span></button>
+</header>
+
+<main id="main">
+  <section class="page-hero" id="login-hero">
+    <div>
+      <p class="page-kicker">Mandala Engine · Admin</p>
+      <h1 class="page-title">Control room</h1>
+      <p class="page-sub">Manage short links, ad slots, and server click counts.</p>
+    </div>
+    <div class="emblem-4d" aria-hidden="true">
+      <canvas id="emblem-4d-canvas"></canvas>
+    </div>
+  </section>
+
+  <div class="page-wrap">
+    <form class="panel admin-login" id="login-form" hidden>
+      <div>
+        <label for="password">Admin password</label>
+        <input class="input" type="password" id="password" autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="btn btn-primary" id="login-btn">Sign in</button>
+      <p class="form-error" id="login-error" role="alert" hidden></p>
+      <p class="form-error" id="login-config" hidden>Admin is not configured on this server. Set ADMIN_PASSWORD and restart.</p>
+    </form>
+
+    <div id="dashboard" hidden style="display:grid;gap:24px">
+      <div class="admin-toolbar">
+        <p class="admin-logged" id="whoami">Signed in</p>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn btn-sm" id="refresh-btn">Refresh</button>
+          <button type="button" class="btn btn-sm" id="logout-btn">Sign out</button>
+        </div>
+      </div>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Overview</h2>
+          <span class="panel-meta">Live</span>
+        </div>
+        <div class="admin-stats" id="stats-grid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Short links</h2>
+        </div>
+        <form class="shorten-form" id="new-link-form" style="margin-bottom:18px">
+          <input class="input" type="url" id="nl-url" placeholder="https://example.com" required aria-label="New link URL">
+          <input class="input" type="text" id="nl-code" placeholder="Custom code" maxlength="24" aria-label="New link code">
+          <button type="submit" class="btn">Add link</button>
+        </form>
+        <div class="table-scroll">
+          <table class="admin-table" id="links-table">
+            <thead>
+              <tr><th>Code</th><th>Destination</th><th>Clicks</th><th>Last click</th><th style="text-align:right">Actions</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="empty-note" id="links-none" hidden>No links yet.</p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Ad slots</h2>
+        </div>
+        <form class="admin-form" id="new-ad-form">
+          <div class="form-row">
+            <div>
+              <label for="ad-title">Title</label>
+              <input class="input" type="text" id="ad-title" maxlength="120" required>
+            </div>
+            <div>
+              <label for="ad-size">Size label</label>
+              <input class="input" type="text" id="ad-size" placeholder="300×250" value="300×250">
+            </div>
+          </div>
+          <div>
+            <label for="ad-desc">Description</label>
+            <input class="input" type="text" id="ad-desc" maxlength="300">
+          </div>
+          <div>
+            <label for="ad-url">Click-through URL</label>
+            <input class="input" type="url" id="ad-url" placeholder="https://...">
+          </div>
+          <div>
+            <button type="submit" class="btn">Add slot</button>
+          </div>
+        </form>
+        <div class="table-scroll">
+          <table class="admin-table" id="ads-table">
+            <thead>
+              <tr><th>Title</th><th>Size</th><th>URL</th><th>Clicks</th><th>Status</th><th style="text-align:right">Actions</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="empty-note" id="ads-none" hidden>No ad slots yet.</p>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="footer-brand">
+    <b>Jay Shree Ganesha</b>
+  </div>
+  <nav class="footer-links" aria-label="Footer">
+    <a href="/">Home</a>
+    <a href="/url-shortener">Shortener</a>
+    <a href="/ads">Ad slots</a>
+    <a href="/admin">Admin</a>
+  </nav>
+  <p>Mandala Engine · Admin</p>
+</footer>
+
+<script src="/css/site.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const TOKEN_KEY = "psg.admin.token";
+  const TOKEN_EXP_KEY = "psg.admin.exp";
+
+  let token = localStorage.getItem(TOKEN_KEY) || "";
+  const exp = Number(localStorage.getItem(TOKEN_EXP_KEY) || 0);
+  if (exp && exp < Date.now()) {
+    token = "";
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(TOKEN_EXP_KEY);
+  }
+
+  function authHeaders() {
+    return {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + token,
+    };
+  }
+
+  async function api(path, options) {
+    const res = await fetch(path, { ...options, headers: { ...(options && options.headers), ...authHeaders() } });
+    if (res.status === 401) {
+      signOut(false);
+      throw new Error("Session expired — sign in again.");
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Request failed.");
+    return data;
+  }
+
+  function showLogin(msg) {
+    $("login-form").hidden = false;
+    $("dashboard").hidden = true;
+    $("dashboard").style.display = "none";
+    $("login-error").textContent = msg || "";
+    $("login-error").hidden = !msg;
+  }
+
+  function showDashboard() {
+    $("login-form").hidden = true;
+    $("dashboard").hidden = false;
+    $("dashboard").style.display = "grid";
+  }
+
+  function signOut(notify) {
+    if (notify && token) {
+      fetch("/api/admin/logout", { method: "POST", headers: authHeaders() }).catch(() => {});
+    }
+    token = "";
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(TOKEN_EXP_KEY);
+    showLogin();
+  }
+
+  $("login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const pw = $("password").value;
+    $("login-btn").disabled = true;
+    $("login-error").hidden = true;
+    $("login-config").hidden = true;
+    try {
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: pw }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 503) {
+        $("login-config").hidden = false;
+        return;
+      }
+      if (!res.ok || !data.token) {
+        showLogin(data.error || "Wrong password.");
+        return;
+      }
+      token = data.token;
+      localStorage.setItem(TOKEN_KEY, token);
+      localStorage.setItem(TOKEN_EXP_KEY, String(Date.now() + (data.expiresMs || 43200000)));
+      $("password").value = "";
+      showDashboard();
+      await loadAll();
+    } finally {
+      $("login-btn").disabled = false;
+    }
+  });
+
+  $("logout-btn").addEventListener("click", () => signOut(true));
+  $("refresh-btn").addEventListener("click", () => loadAll().then(() => window.showToast("Refreshed")));
+
+  function esc(s) {
+    const d = document.createElement("div");
+    d.textContent = String(s ?? "");
+    return d.innerHTML;
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return "—";
+    try {
+      return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    } catch {
+      return iso;
+    }
+  }
+
+  function renderStats(s) {
+    const tiles = [
+      ["Links", s.links],
+      ["Link clicks", s.clicks],
+      ["Ad slots", s.adsTotal],
+      ["Active ads", s.adsActive],
+      ["Ad clicks", s.adClicks],
+    ];
+    $("stats-grid").innerHTML = tiles
+      .map(([label, val]) => '<div class="stat-tile"><span>' + label + "</span><b>" + Number(val || 0) + "</b></div>")
+      .join("");
+  }
+
+  function renderLinks(links) {
+    const tbody = $("links-table").querySelector("tbody");
+    tbody.innerHTML = "";
+    $("links-none").hidden = links.length > 0;
+    for (const l of links) {
+      const tr = document.createElement("tr");
+      tr.innerHTML =
+        '<td><a class="link-code" href="/s/' + esc(l.code) + '" target="_blank" rel="noopener">/s/' + esc(l.code) + "</a></td>" +
+        '<td><span class="link-dest" title="' + esc(l.url) + '">' + esc(l.url) + "</span></td>" +
+        "<td>" + Number(l.clicks || 0) + "</td>" +
+        "<td>" + esc(fmtDate(l.last_click)) + "</td>" +
+        '<td><div class="row-actions">' +
+        '<button type="button" class="btn btn-sm" data-edit-link="' + esc(l.code) + '" data-url="' + esc(l.url) + '">Edit</button>' +
+        '<button type="button" class="btn btn-sm btn-danger" data-del-link="' + esc(l.code) + '">Delete</button>' +
+        "</div></td>";
+      tbody.appendChild(tr);
+    }
+  }
+
+  function renderAds(ads) {
+    const tbody = $("ads-table").querySelector("tbody");
+    tbody.innerHTML = "";
+    $("ads-none").hidden = ads.length > 0;
+    for (const a of ads) {
+      const tr = document.createElement("tr");
+      tr.innerHTML =
+        "<td>" + esc(a.title) + "</td>" +
+        "<td>" + esc(a.size) + "</td>" +
+        '<td><span class="link-dest" title="' + esc(a.url) + '">' + esc(a.url) + "</span></td>" +
+        "<td>" + Number(a.clicks || 0) + "</td>" +
+        "<td>" + (a.active ? "Active" : "Paused") + "</td>" +
+        '<td><div class="row-actions">' +
+        '<button type="button" class="btn btn-sm" data-toggle-ad="' + a.id + '" data-active="' + a.active + '">' + (a.active ? "Pause" : "Activate") + "</button>" +
+        '<button type="button" class="btn btn-sm btn-danger" data-del-ad="' + a.id + '">Delete</button>' +
+        "</div></td>";
+      tbody.appendChild(tr);
+    }
+  }
+
+  async function loadAll() {
+    try {
+      const [stats, links, ads] = await Promise.all([
+        api("/api/admin/stats"),
+        api("/api/admin/links"),
+        api("/api/admin/ads"),
+      ]);
+      renderStats(stats);
+      renderLinks(links.links || []);
+      renderAds(ads.ads || []);
+    } catch (e) {
+      window.showToast(e.message || "Failed to load");
+    }
+  }
+
+  $("new-link-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await api("/api/links", {
+        method: "POST",
+        body: JSON.stringify({ url: $("nl-url").value.trim(), code: $("nl-code").value.trim() || undefined }),
+      });
+      $("nl-url").value = "";
+      $("nl-code").value = "";
+      window.showToast("Link added");
+      loadAll();
+    } catch (err) {
+      window.showToast(err.message);
+    }
+  });
+
+  $("links-table").addEventListener("click", async (e) => {
+    const del = e.target.closest("button[data-del-link]");
+    if (del) {
+      const code = del.getAttribute("data-del-link");
+      try {
+        await api("/api/admin/links/" + encodeURIComponent(code), { method: "DELETE" });
+        window.showToast("Deleted");
+        loadAll();
+      } catch (err) {
+        window.showToast(err.message);
+      }
+      return;
+    }
+    const edit = e.target.closest("button[data-edit-link]");
+    if (edit) {
+      const code = edit.getAttribute("data-edit-link");
+      const next = prompt("New destination URL for /s/" + code, edit.getAttribute("data-url") || "");
+      if (!next) return;
+      try {
+        await api("/api/admin/links/" + encodeURIComponent(code), {
+          method: "PATCH",
+          body: JSON.stringify({ url: next }),
+        });
+        window.showToast("Updated");
+        loadAll();
+      } catch (err) {
+        window.showToast(err.message);
+      }
+    }
+  });
+
+  $("new-ad-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await api("/api/admin/ads", {
+        method: "POST",
+        body: JSON.stringify({
+          title: $("ad-title").value.trim(),
+          size: $("ad-size").value.trim(),
+          description: $("ad-desc").value.trim(),
+          url: $("ad-url").value.trim(),
+          active: 1,
+        }),
+      });
+      $("ad-title").value = "";
+      $("ad-desc").value = "";
+      $("ad-url").value = "";
+      window.showToast("Ad slot added");
+      loadAll();
+    } catch (err) {
+      window.showToast(err.message);
+    }
+  });
+
+  $("ads-table").addEventListener("click", async (e) => {
+    const del = e.target.closest("button[data-del-ad]");
+    if (del) {
+      try {
+        await api("/api/admin/ads/" + del.getAttribute("data-del-ad"), { method: "DELETE" });
+        window.showToast("Deleted");
+        loadAll();
+      } catch (err) {
+        window.showToast(err.message);
+      }
+      return;
+    }
+    const tog = e.target.closest("button[data-toggle-ad]");
+    if (tog) {
+      const next = tog.getAttribute("data-active") === "1" ? 0 : 1;
+      try {
+        await api("/api/admin/ads/" + tog.getAttribute("data-toggle-ad"), {
+          method: "PATCH",
+          body: JSON.stringify({ active: next }),
+        });
+        window.showToast(next ? "Activated" : "Paused");
+        loadAll();
+      } catch (err) {
+        window.showToast(err.message);
+      }
+    }
+  });
+
+  if (token) {
+    showDashboard();
+    loadAll();
+  } else {
+    showLogin();
+  }
+})();
+</script>
+</body>
+</html>

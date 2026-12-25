@@ -6,3 +6,7 @@ client/dist/
 .autopilot/
 .perch/
 .freebuff/
+# server data (sqlite) + secrets
+data/
+server/data/
+server/.env
