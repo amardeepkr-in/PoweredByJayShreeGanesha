@@ -1,0 +1,37 @@
+<?php
+// One-time setup. LOCKED once a real admin hash exists in DB. Delete this file after use.
+require_once __DIR__.'/config.php'; require_once __DIR__.'/includes/db.php';
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: no-referrer');
+header('Cache-Control: no-store');
+$existing = setting('admin_pass_hash','');
+$locked = $existing !== '' && strpos($existing,'CHANGE_ME')===false;
+$msg=''; $err='';
+$tok = csrf_token();
+if($locked){
+  $err='Setup is locked — an admin password is already set. Log in at admin/ to change it, and delete install.php from the server.';
+} elseif($_SERVER['REQUEST_METHOD']==='POST'){
+  if(!csrf_check()){
+    $err='Security token expired. Reload the page and try again.';
+  } else {
+    $pass = post_str('pass'); $pass2 = post_str('pass2');
+    if(strlen($pass) < 10) $err='Password must be at least 10 characters.';
+    elseif($pass !== $pass2) $err='Passwords do not match. Type the same password twice.';
+    else { set_setting('admin_pass_hash', password_hash($pass, PASSWORD_DEFAULT)); $msg='Admin password saved. Now DELETE install.php from the server, then log in at admin/.'; $locked = true; }
+  }
+}
+?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12081F"><meta name="robots" content="noindex">
+<title>Install — PoweredByJayShreeGanesha</title>
+<link rel="stylesheet" href="assets/css/style.css?v=<?= (int)(@filemtime(__DIR__.'/assets/css/style.css') ?: 1) ?>"></head><body><div class="wrap" style="max-width:560px;padding:60px 20px">
+<div class="glass" style="padding:24px"><h1 style="font-size:1.7rem">Setup 🪔</h1>
+<?php if($msg) echo '<div class="ok">'.e($msg).'</div>'; if($err) echo '<div class="err">'.e($err).'</div>'; ?>
+<?php if(!$locked): ?>
+<form method="post"><input type="hidden" name="csrf" value="<?= e($tok) ?>">
+<label for="pass">New admin password (min 10)</label><input type="password" id="pass" name="pass" required minlength="10" autocomplete="new-password">
+<label for="pass2">Repeat password</label><input type="password" id="pass2" name="pass2" required minlength="10" autocomplete="new-password">
+<p><button class="btn" type="submit">Save password</button></p></form>
+<?php endif; ?>
+<p class="small muted">Username stays <code>admin</code>. This page only works until a password is set — after that it locks itself. Delete the file anyway.</p>
+<p class="small"><a href="index.php">← Home</a> · <a href="admin/">Admin login →</a></p></div></div></body></html>

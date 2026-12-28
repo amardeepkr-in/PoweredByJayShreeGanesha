@@ -1,0 +1,40 @@
+Options -Indexes
+DirectoryIndex index.php
+# php_flag is mod_php-only; unguarded it 500s on CGI/FastCGI hosts.
+<IfModule mod_php.c>
+  php_flag display_errors Off
+</IfModule>
+# Block sensitive paths first (Apache 2.4 + 2.2 syntax)
+# NOTE: install.php is deliberately NOT blocked here — it must be reachable once for
+# first-time setup (it self-locks after a password is set). Delete it after setup.
+RewriteEngine On
+RewriteRule ^data/ - [F,L]
+RewriteRule ^includes/ - [F,L]
+RewriteRule ^config\.php$ - [F,L]
+# Pretty short links: /CODE -> go.php?c=CODE (only when pretty_links=1 in Admin)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_URI} !\.(php|css|js|webp|png|jpg|jpeg|gif|ico|svg|html|txt|xml)$ [NC]
+RewriteRule ^([A-Za-z0-9\-_]{3,30})/?$ go.php?c=$1 [L,QSA]
+# Security headers (server-level copies; pages also carry a CSP meta)
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+  Header set X-Frame-Options "SAMEORIGIN"
+  Header set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+  Header set Strict-Transport-Security "max-age=31536000"
+  <FilesMatch "\.php$">
+    Header set Cache-Control "no-store"
+  </FilesMatch>
+</IfModule>
+# Gzip text assets
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css application/javascript application/json text/xml image/svg+xml
+</IfModule>
+# Cache static assets (CSS/JS URLs carry a ?v=mtime token, so 7 days is safe)
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType image/webp "access plus 30 days"
+  ExpiresByType text/css "access plus 7 days"
+  ExpiresByType application/javascript "access plus 7 days"
+</IfModule>

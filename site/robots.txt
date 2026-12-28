@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /go.php
+Disallow: /api.php
+Disallow: /admin/
+Disallow: /install.php
+Disallow: /result.php
+Disallow: /includes/
+Disallow: /data/
+
+Sitemap: https://pbjsg.freedev.app/sitemap.xml
