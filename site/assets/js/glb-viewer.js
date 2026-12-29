@@ -30,7 +30,6 @@ import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
       var fb = canvas.getAttribute('data-fallback');
       if (fb) showFallback(canvas, fb);
     });
-    console.warn('WebGL not available; showing fallback images.');
     return;
   }
 
@@ -81,7 +80,6 @@ import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
       root.position.sub(center.multiplyScalar(scale));
       root.position.y += 0.8;
       scene.add(root);
-      console.log('GLB loaded:', src);
     }, undefined, function (err) {
       console.error('GLB load failed:', src, err);
       if (fallback) showFallback(canvas, fallback);
