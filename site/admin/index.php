@@ -112,7 +112,7 @@ if(!empty($_SESSION['admin'])){
   <title>Admin — <?= e(SITE_NAME) ?></title><link rel="stylesheet" href="../assets/css/style.css?v=<?= (int)(@filemtime(__DIR__.'/../assets/css/style.css') ?: 1) ?>"></head><body>
   <div class="adminwrap">
     <h1 style="font-size:2rem">Admin Panel <span class="gold">🪔</span></h1>
-    <p><a href="../index.php">← Site</a> ·
+    <p><a href="../index.php">← Site</a> · <a href="analytics.php">Analytics</a> ·
     <form method="post" style="display:inline"><input type="hidden" name="csrf" value="<?= e($tok) ?>"><input type="hidden" name="action" value="logout"><button class="btn small ghost" type="submit" style="padding:2px 8px">Logout</button></form></p>
     <?php if($msg) echo '<div class="ok">'.e($msg).'</div>'; if($err) echo '<div class="err">'.e($err).'</div>'; ?>
     <div class="stats"><div class="stat"><b><?= number_format((int)$totalLinks) ?></b><span>links</span></div><div class="stat"><b><?= number_format((int)$totalClicks) ?></b><span>clicks</span></div></div>
