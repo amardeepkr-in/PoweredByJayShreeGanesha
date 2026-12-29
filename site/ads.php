@@ -19,11 +19,22 @@ function render_ad($a){
   // Click targets: stored multi-links, then link_url, then hrefs inside HTML.
   $targets = ad_link_targets($a);
   $primary = $targets[0] ?? '';
+  $html = (string)($a['html'] ?? '');
+
+  // Bare URL typed into the HTML box (no markup) is a link, not ad content.
+  // Render it as a real, titled link card instead of printing the raw address.
+  if($kind === 'html' && trim($html) !== '' && preg_match('#^\s*https?://\S+\s*$#i', $html)){
+    $htmlUrl = trim($html);
+    if($primary === '' || $primary === $htmlUrl) $primary = $htmlUrl;
+    $inner = '<span class="ad-link-card"><strong>'.htmlspecialchars($title !== '' ? $title : 'Advertisement', ENT_QUOTES, 'UTF-8').'</strong>'
+      .'<span class="ad-link-url">'.htmlspecialchars($htmlUrl, ENT_QUOTES, 'UTF-8').'</span></span>';
+    echo '<a class="ad-creative" href="'.htmlspecialchars($primary, ENT_QUOTES, 'UTF-8').'" target="_blank" rel="noopener sponsored">'.$inner.'</a>';
+    return;
+  }
 
   if($kind === 'html'){
     // Raw admin HTML is trusted and rendered as-is, as before. If it has no
     // links of its own, wrap it in the primary target when one was set.
-    $html = (string)($a['html'] ?? '');
     // Wrap in the primary target only when the HTML has no links of its own;
     // nesting anchors is invalid, so HTML with hrefs renders as-is.
     if($html !== '' && $primary !== '' && !preg_match('#href\s*=#i', $html)){
@@ -37,17 +48,20 @@ function render_ad($a){
     echo '<p class="muted">Ad media missing.</p>';
     return;
   }
+  // Media that fails to load (dead/protected URL) must not leave a blank
+  // slot: fall back to a titled link card so the ad still shows content.
   $safeMedia = htmlspecialchars($media, ENT_QUOTES, 'UTF-8');
   $safeTitle = htmlspecialchars($title !== '' ? $title : 'Advertisement', ENT_QUOTES, 'UTF-8');
   $inner = '';
   if($kind === 'video'){
-    $inner = '<video src="'.$safeMedia.'" controls playsinline preload="metadata" style="max-width:100%;height:auto">'.$safeTitle.'</video>';
+    $inner = '<video src="'.$safeMedia.'" controls playsinline preload="metadata" style="max-width:100%;height:auto" onerror="this.closest(\'.ad-creative\')?.classList.add(\'media-failed\');this.remove()">'.$safeTitle.'</video>';
   } else {
-    $inner = '<img src="'.$safeMedia.'" alt="'.$safeTitle.'" loading="lazy" style="max-width:100%;height:auto">';
+    $inner = '<img src="'.$safeMedia.'" alt="'.$safeTitle.'" loading="lazy" style="max-width:100%;height:auto" onerror="this.closest(\'.ad-creative\')?.classList.add(\'media-failed\');this.remove()">';
   }
   if($primary !== ''){
     $safeLink = htmlspecialchars($primary, ENT_QUOTES, 'UTF-8');
-    echo '<a href="'.$safeLink.'" target="_blank" rel="noopener sponsored">'.$inner.'</a>';
+    echo '<a class="ad-creative" href="'.$safeLink.'" target="_blank" rel="noopener sponsored">'.$inner
+      .'<span class="ad-fallback" hidden><strong>'.$safeTitle.'</strong><span class="ad-link-url">'.$safeLink.'</span></span></a>';
   } else {
     echo $inner;
   }

@@ -147,6 +147,18 @@ label:first-of-type{margin-top:0}
 .gallery-tools input[type="search"],.gallery-tools input[type="text"]{flex:0 1 260px;min-width:180px;padding:10px 14px}
 .gcard.dim{opacity:.25;filter:grayscale(.7)}
 .adslot{border:1px dashed var(--line);border-radius:var(--radius);padding:22px;text-align:center;background:rgba(255,255,255,.03);color:#FFE9C4}
+/* Ad creatives: media fills the slot; link-only ads get a titled card. */
+.adslot a.ad-creative{display:block;text-decoration:none;color:inherit}
+.ad-creative img,.ad-creative video{border-radius:12px}
+.ad-link-card{display:flex;flex-direction:column;gap:4px;align-items:center}
+.ad-link-card strong{font-size:1.15rem;color:var(--gold2)}
+.ad-link-url{display:block;font-size:.9rem;color:var(--muted);overflow-wrap:anywhere}
+.ad-fallback{display:none;flex-direction:column;gap:4px;align-items:center}
+.ad-creative.media-failed img,.ad-creative.media-failed video{display:none}
+.ad-creative.media-failed .ad-fallback{display:flex}
+/* Extra click targets listed under an ad. */
+.ad-links{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+.ad-links .btn{text-decoration:none}
 
 /* Recent links / history */
 .recent{margin-top:18px}
