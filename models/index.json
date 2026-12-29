@@ -1,0 +1,223 @@
+{
+  "generator": "tools/images_to_3d.py",
+  "depth_model": "depth-anything/Depth-Anything-V2-Small-hf",
+  "settings": {
+    "cols": 640,
+    "rows": 360,
+    "width": 16.0,
+    "relief": 2.0,
+    "thickness": 0.45,
+    "gamma": 1.0,
+    "smooth": 0.8,
+    "texture_width": 2048,
+    "texture_format": "JPEG",
+    "normals": true,
+    "material": "PBR, baseColorFactor [1,1,1,1], metallic 0, roughness 0.9"
+  },
+  "models": [
+    {
+      "source": "GANESHJI1.JPG",
+      "model": "ganesh-01.glb",
+      "mesh_grid": [
+        640,
+        360
+      ],
+      "vertices": 232397,
+      "triangles": 464790,
+      "texture": [
+        1920,
+        1080
+      ],
+      "watertight": true,
+      "file_mb": 13.27,
+      "seconds": 5.1
+    },
+    {
+      "source": "GANESHJI2.JPG",
+      "model": "ganesh-02.glb",
+      "mesh_grid": [
+        640,
+        360
+      ],
+      "vertices": 232397,
+      "triangles": 464790,
+      "texture": [
+        2048,
+        1152
+      ],
+      "watertight": true,
+      "file_mb": 13.24,
+      "seconds": 5.2
+    },
+    {
+      "source": "GANESHJI3.JPG",
+      "model": "ganesh-03.glb",
+      "mesh_grid": [
+        640,
+        360
+      ],
+      "vertices": 232397,
+      "triangles": 464790,
+      "texture": [
+        2048,
+        1152
+      ],
+      "watertight": true,
+      "file_mb": 13.28,
+      "seconds": 5.1
+    },
+    {
+      "source": "GANESHJI4.JPG",
+      "model": "ganesh-04.glb",
+      "mesh_grid": [
+        640,
+        360
+      ],
+      "vertices": 232397,
+      "triangles": 464790,
+      "texture": [
+        2048,
+        1152
+      ],
+      "watertight": true,
+      "file_mb": 13.28,
+      "seconds": 4.9
+    },
+    {
+      "source": "GANESHJI5.JPG",
+      "model": "ganesh-05.glb",
+      "mesh_grid": [
+        640,
+        360
+      ],
+      "vertices": 232397,
+      "triangles": 464790,
+      "texture": [
+        2048,
+        1152
+      ],
+      "watertight": true,
+      "file_mb": 13.19,
+      "seconds": 5.0
+    },
+    {
+      "source": "GANESHJI6.JPG",
+      "model": "ganesh-06.glb",
+      "mesh_grid": [
+        640,
+        360
+      ],
+      "vertices": 232397,
+      "triangles": 464790,
+      "texture": [
+        2048,
+        1152
+      ],
+      "watertight": true,
+      "file_mb": 13.27,
+      "seconds": 5.1
+    },
+    {
+      "source": "GANESHJI7.JPG",
+      "model": "ganesh-07.glb",
+      "mesh_grid": [
+        640,
+        360
+      ],
+      "vertices": 232397,
+      "triangles": 464790,
+      "texture": [
+        2048,
+        1152
+      ],
+      "watertight": true,
+      "file_mb": 13.17,
+      "seconds": 5.0
+    },
+    {
+      "source": "GANESHJI8.JPG",
+      "model": "ganesh-08.glb",
+      "mesh_grid": [
+        640,
+        360
+      ],
+      "vertices": 232397,
+      "triangles": 464790,
+      "texture": [
+        2048,
+        1152
+      ],
+      "watertight": true,
+      "file_mb": 13.21,
+      "seconds": 6.5
+    },
+    {
+      "source": "GANESHJI9.JPG",
+      "model": "ganesh-09.glb",
+      "mesh_grid": [
+        640,
+        360
+      ],
+      "vertices": 232397,
+      "triangles": 464790,
+      "texture": [
+        2048,
+        1152
+      ],
+      "watertight": true,
+      "file_mb": 13.24,
+      "seconds": 5.4
+    },
+    {
+      "source": "GANESHJI10.JPG",
+      "model": "ganesh-10.glb",
+      "mesh_grid": [
+        640,
+        360
+      ],
+      "vertices": 232397,
+      "triangles": 464790,
+      "texture": [
+        2048,
+        1152
+      ],
+      "watertight": true,
+      "file_mb": 13.22,
+      "seconds": 5.0
+    },
+    {
+      "source": "GANESHJI11.JPG",
+      "model": "ganesh-11.glb",
+      "mesh_grid": [
+        640,
+        360
+      ],
+      "vertices": 232397,
+      "triangles": 464790,
+      "texture": [
+        2048,
+        1152
+      ],
+      "watertight": true,
+      "file_mb": 13.23,
+      "seconds": 5.1
+    },
+    {
+      "source": "GANESHJI12.JPG",
+      "model": "ganesh-12.glb",
+      "mesh_grid": [
+        640,
+        360
+      ],
+      "vertices": 232397,
+      "triangles": 464790,
+      "texture": [
+        2048,
+        1152
+      ],
+      "watertight": true,
+      "file_mb": 13.19,
+      "seconds": 5.3
+    }
+  ]
+}
