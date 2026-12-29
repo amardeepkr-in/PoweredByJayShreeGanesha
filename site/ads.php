@@ -21,14 +21,24 @@ function render_ad($a){
   $primary = $targets[0] ?? '';
   $html = (string)($a['html'] ?? '');
 
-  // Bare URL typed into the HTML box (no markup) is a link, not ad content.
-  // Render it as a real, titled link card instead of printing the raw address.
+  // Bare URL typed into the HTML box (no markup) is not a link to print,
+  // it is an ad page to show. Embed it in a frame so the ad content itself
+  // appears in the slot, with the title as a fallback link underneath.
   if($kind === 'html' && trim($html) !== '' && preg_match('#^\s*https?://\S+\s*$#i', $html)){
     $htmlUrl = trim($html);
-    if($primary === '' || $primary === $htmlUrl) $primary = $htmlUrl;
-    $inner = '<span class="ad-link-card"><strong>'.htmlspecialchars($title !== '' ? $title : 'Advertisement', ENT_QUOTES, 'UTF-8').'</strong>'
-      .'<span class="ad-link-url">'.htmlspecialchars($htmlUrl, ENT_QUOTES, 'UTF-8').'</span></span>';
-    echo '<a class="ad-creative" href="'.htmlspecialchars($primary, ENT_QUOTES, 'UTF-8').'" target="_blank" rel="noopener sponsored">'.$inner.'</a>';
+    $safeMedia = htmlspecialchars($htmlUrl, ENT_QUOTES, 'UTF-8');
+    $safeTitle = htmlspecialchars($title !== '' ? $title : 'Advertisement', ENT_QUOTES, 'UTF-8');
+    echo '<iframe class="ad-frame" src="'.$safeMedia.'" title="'.$safeTitle.'" loading="lazy" '
+      . 'referrerpolicy="no-referrer-when-downgrade" sandbox="allow-scripts allow-popups allow-same-origin" '
+      . 'onload="this.classList.add(\'loaded\')" onerror="this.style.display=\'none\'"></iframe>';
+    echo '<p class="ad-frame-link"><a href="'.htmlspecialchars($htmlUrl, ENT_QUOTES, 'UTF-8').'" target="_blank" rel="noopener sponsored">'.$safeTitle.'</a></p>';
+    if(count($targets) > 1){
+      echo '<div class="ad-links">';
+      foreach(array_slice($targets, 1) as $extra){
+        echo '<a class="btn small ghost" href="'.htmlspecialchars($extra, ENT_QUOTES, 'UTF-8').'" target="_blank" rel="noopener sponsored">Open link ↗</a>';
+      }
+      echo '</div>';
+    }
     return;
   }
 
