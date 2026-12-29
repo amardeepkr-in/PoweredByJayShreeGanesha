@@ -19,7 +19,7 @@ $vCss = @filemtime(__DIR__.'/../assets/css/style.css') ?: 1;
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="icon" type="image/webp" href="assets/img/ganesh-01-thumb.webp">
 <link rel="apple-touch-icon" href="assets/img/ganesh-01-thumb.webp">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https: blob:; media-src 'self' https: blob:; connect-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https: blob:; media-src 'self' https: blob:; connect-src 'self' blob:; frame-src https:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta property="og:title" content="<?= e($pageTitle ?? SITE_NAME) ?>">
 <meta property="og:description" content="<?= e($pageDesc ?? 'Powered by Jay Shree Ganesha: free URL shortener with a 3D darshan gallery and ads.') ?>">

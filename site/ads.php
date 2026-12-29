@@ -13,8 +13,8 @@ function render_ad($a){
   // even over a stale video/image kind. Only pure HTML (no media) stays HTML.
   $detected = detect_ad_kind($media);
   if($media !== '' && $detected !== '') $kind = $detected;
-  if($media !== '' && $detected === '' && $kind === 'html') $kind = 'image';
-  if($kind !== 'video' && $kind !== 'image' && $kind !== 'html') $kind = 'html';
+  if($media !== '' && $detected === '' && ($kind === 'html' || $kind === 'video' || $kind === 'image')) $kind = 'embed';
+  if($kind !== 'video' && $kind !== 'image' && $kind !== 'html' && $kind !== 'embed') $kind = 'html';
 
   // Click targets: stored multi-links, then link_url, then hrefs inside HTML.
   $targets = ad_link_targets($a);
@@ -41,6 +41,28 @@ function render_ad($a){
       echo '<a href="'.htmlspecialchars($primary, ENT_QUOTES, 'UTF-8').'" target="_blank" rel="noopener sponsored">'.$html.'</a>';
     } else {
       echo $html;
+    }
+    return;
+  }
+  // Media URL present but not recognizably an image/video (no media file
+  // extension): it is a third-party ad page or scripted creative, not a
+  // file. Show it inline in a frame so visitors see the ad itself, instead
+  // of a broken <img>/<video> or a bare link.
+  if($media !== '' && $detected === '' && $kind === 'embed'){
+    $safeMedia = htmlspecialchars($media, ENT_QUOTES, 'UTF-8');
+    $safeTitle = htmlspecialchars($title !== '' ? $title : 'Advertisement', ENT_QUOTES, 'UTF-8');
+    echo '<iframe class="ad-frame" src="'.$safeMedia.'" title="'.$safeTitle.'" loading="lazy" '
+      . 'referrerpolicy="no-referrer-when-downgrade" sandbox="allow-scripts allow-popups allow-same-origin" '
+      . 'onload="this.classList.add(\'loaded\')" onerror="this.style.display=\'none\'"></iframe>';
+    if($primary !== ''){
+      echo '<p class="ad-frame-link"><a href="'.htmlspecialchars($primary, ENT_QUOTES, 'UTF-8').'" target="_blank" rel="noopener sponsored">'.$safeTitle.'</a></p>';
+    }
+    if(count($targets) > 1){
+      echo '<div class="ad-links">';
+      foreach(array_slice($targets, 1) as $extra){
+        echo '<a class="btn small ghost" href="'.htmlspecialchars($extra, ENT_QUOTES, 'UTF-8').'" target="_blank" rel="noopener sponsored">Open link ↗</a>';
+      }
+      echo '</div>';
     }
     return;
   }
