@@ -191,21 +191,52 @@
     });
   });
   // Hamburger menu toggle via event delegation (CSP-safe: no inline handlers).
+  // One menu at a time; closes on link click, form submit, Escape, outside click,
+  // and when the viewport grows past the hamburger breakpoint (1024px).
+  function findMenu(btn){
+    var container = btn.closest('.topbar, .adminnav');
+    if(!container) return null;
+    var nav = container.querySelector('nav, .adminnav-links');
+    return nav ? { btn: btn, nav: nav } : null;
+  }
+  function setMenu(menu, open, focusBtn){
+    if(!menu) return;
+    menu.nav.classList.toggle('open', open);
+    menu.btn.setAttribute('aria-expanded', String(open));
+    menu.btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    if(focusBtn && open) menu.btn.focus();
+  }
+  function closeAllMenus(focusBtn){
+    document.querySelectorAll('.hamburger').forEach(function(b){
+      var m = findMenu(b);
+      if(m && m.nav.classList.contains('open')) setMenu(m, false);
+    });
+    if(focusBtn && focusBtn.classList) focusBtn.focus();
+  }
   document.addEventListener('click', function(e){
     var btn = e.target.closest('.hamburger');
     if(btn){
-      var container = btn.closest('.topbar, .adminnav');
-      var nav = container && container.querySelector('nav, .adminnav-links');
-      if(nav){ nav.classList.toggle('open'); btn.setAttribute('aria-expanded', String(nav.classList.contains('open'))); }
+      var menu = findMenu(btn);
+      if(menu) setMenu(menu, !menu.nav.classList.contains('open'));
       return;
     }
+    // Click on a link inside an open menu: close it.
     var link = e.target.closest('.topbar nav a, .adminnav-links a');
-    if(link){
-      var navEl = link.closest('nav, .adminnav-links');
-      if(navEl){ navEl.classList.remove('open'); }
-      var container2 = navEl && navEl.closest('.topbar, .adminnav');
-      var hb = (container2 && container2.querySelector('.hamburger')) || document.querySelector('.hamburger');
-      if(hb) hb.setAttribute('aria-expanded', 'false');
+    if(link && link.closest('.topbar, .adminnav')) closeAllMenus();
+    // Click anywhere outside the open menu: close it.
+    if(!e.target.closest('.topbar, .adminnav') && document.querySelector('.topbar nav.open, .adminnav-links.open')) closeAllMenus();
+  });
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape' && document.querySelector('.topbar nav.open, .adminnav-links.open')){
+      var hb = document.querySelector('.hamburger[aria-expanded="true"]');
+      closeAllMenus(hb);
     }
   });
+  document.addEventListener('submit', function(e){
+    if(e.target.closest && e.target.closest('.adminnav-links')) closeAllMenus();
+  });
+  var menuQuery = window.matchMedia('(max-width: 1024px)');
+  function onMenuQueryChange(e){ if(!e.matches) closeAllMenus(); }
+  if(menuQuery.addEventListener) menuQuery.addEventListener('change', onMenuQueryChange);
+  else if(menuQuery.addListener) menuQuery.addListener(onMenuQueryChange);
 })();

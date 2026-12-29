@@ -131,8 +131,8 @@ if(!empty($_SESSION['admin'])){
         <p class="small muted">Manage links, clicks and ad slots. All actions are logged by the server.</p>
       </div>
       <div class="adminnav">
-        <button class="hamburger" type="button" aria-label="Toggle admin menu" aria-expanded="false">☰</button>
-        <div class="adminnav-links">
+        <button class="hamburger" type="button" aria-label="Open admin menu" aria-expanded="false" aria-controls="adminNavLinks">☰</button>
+        <div class="adminnav-links" id="adminNavLinks">
           <a class="btn small ghost" href="../index.php">← Site</a>
           <a class="btn small ghost" href="analytics.php">Analytics</a>
           <form method="post" class="inline-form"><input type="hidden" name="csrf" value="<?= e($tok) ?>"><input type="hidden" name="action" value="logout"><button class="btn small ghost" type="submit">Logout</button></form>

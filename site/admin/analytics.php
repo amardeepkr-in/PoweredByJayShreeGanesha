@@ -44,8 +44,8 @@ $daysActive = count($daily);
       <p class="small muted">Read-only. Data from clicks_log.</p>
     </div>
     <div class="adminnav">
-      <button class="hamburger" type="button" aria-label="Toggle admin menu" aria-expanded="false">☰</button>
-      <div class="adminnav-links">
+      <button class="hamburger" type="button" aria-label="Open admin menu" aria-expanded="false" aria-controls="adminNavLinks">☰</button>
+      <div class="adminnav-links" id="adminNavLinks">
         <a class="btn small ghost" href="index.php">← Admin</a>
         <a class="btn small ghost" href="../index.php">Site</a>
       </div>

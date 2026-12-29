@@ -51,8 +51,8 @@ if(!isset($jsonLd)){
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar"><div class="wrap">
   <a class="brand" href="index.php"><span class="brand-dot" aria-hidden="true"></span>Powered by <span>Jay Shree Ganesha</span></a>
-  <button class="hamburger" type="button" aria-label="Toggle menu" aria-expanded="false">☰</button>
-  <nav aria-label="Primary">
+  <button class="hamburger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="primaryNav">☰</button>
+  <nav id="primaryNav" aria-label="Primary">
     <?php $nav=[['index.php','Home'],['shorten.php','URL Shortener'],['gallery.php','3D Darshan'],['about.php','About'],['ads.php','Advertise']]; foreach($nav as [$href,$label]): ?>
     <a href="<?= e($href) ?>" <?= $script===$href?'class="active" aria-current="page"':'' ?>><?= e($label) ?></a>
     <?php endforeach; ?>
