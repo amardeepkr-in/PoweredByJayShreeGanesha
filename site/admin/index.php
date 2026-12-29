@@ -22,11 +22,25 @@ if(!empty($_SESSION['admin'])){
       if($a==='logout'){ unset($_SESSION['admin']); session_regenerate_id(true); header('Location: index.php'); exit; }
       if($a==='delete' && post_str('code')!==''){ $c = post_str('code'); $pdo->prepare("DELETE FROM links WHERE code=?")->execute([$c]); $pdo->prepare("DELETE FROM clicks_log WHERE code=? COLLATE NOCASE")->execute([$c]); $msg='Link deleted.'; }
       if($a==='ad_add'){
-        $html = substr(post_str('ad_html'), 0, 20000);
-        if(trim($html) !== ''){
-          $pdo->prepare("INSERT INTO ads(html,sort_order,active) VALUES(?,?,1)")->execute([$html, (int)($pdo->query("SELECT COALESCE(MAX(sort_order),0)+1 FROM ads")->fetchColumn())]);
-          $msg='Ad added.';
-        } else { $err='Ad HTML cannot be empty.'; }
+        $kind = post_str('ad_kind');
+        if(!in_array($kind, ['html','video','image','banner','poster'], true)) $kind='html';
+        $media = substr(post_str('ad_media_url'),0,2000);
+        $link = substr(post_str('ad_link_url'),0,2000);
+        $title = substr(post_str('ad_title'),0,200);
+        $html = substr(post_str('ad_html'),0,20000);
+        if($kind === 'html'){
+          if(trim($html)==='') { $err='Ad HTML cannot be empty.'; }
+          else {
+            $pdo->prepare("INSERT INTO ads(kind,media_url,link_url,title,html,sort_order,active) VALUES(?,?,?,?,?,?,1)")->execute([$kind,null,null,null,$html,(int)($pdo->query("SELECT COALESCE(MAX(sort_order),0)+1 FROM ads")->fetchColumn())]);
+            $msg='Ad added.';
+          }
+        } else {
+          if(trim($media)==='') { $err='Media URL cannot be empty.'; }
+          else {
+            $pdo->prepare("INSERT INTO ads(kind,media_url,link_url,title,html,sort_order,active) VALUES(?,?,?,?,?,?,1)")->execute([$kind,$media,$link,$title,'',(int)($pdo->query("SELECT COALESCE(MAX(sort_order),0)+1 FROM ads")->fetchColumn())]);
+            $msg='Ad added.';
+          }
+        }
       }
       if($a==='ad_delete' && post_str('ad_id')!==''){
         $pdo->prepare("DELETE FROM ads WHERE id=?")->execute([(int)post_str('ad_id')]);
@@ -37,8 +51,20 @@ if(!empty($_SESSION['admin'])){
         $msg='Ad status updated.';
       }
       if($a==='ad_update' && post_str('ad_id')!==''){
-        $pdo->prepare("UPDATE ads SET html=? WHERE id=?")->execute([substr(post_str('ad_html'),0,20000),(int)post_str('ad_id')]);
-        $msg='Ad updated.';
+        $id = (int)post_str('ad_id');
+        $kind = post_str('ad_kind');
+        if(!in_array($kind, ['html','video','image','banner','poster'], true)) $kind='html';
+        $media = substr(post_str('ad_media_url'),0,2000);
+        $link = substr(post_str('ad_link_url'),0,2000);
+        $title = substr(post_str('ad_title'),0,200);
+        $html = substr(post_str('ad_html'),0,20000);
+        if($kind === 'html'){
+          if(trim($html)==='') { $err='Ad HTML cannot be empty.'; }
+          else { $pdo->prepare("UPDATE ads SET kind=?,media_url=NULL,link_url=NULL,title=NULL,html=? WHERE id=?")->execute([$kind,$html,$id]); $msg='Ad updated.'; }
+        } else {
+          if(trim($media)==='') { $err='Media URL cannot be empty.'; }
+          else { $pdo->prepare("UPDATE ads SET kind=?,media_url=?,link_url=?,title=?,html='' WHERE id=?")->execute([$kind,$media,$link,$title,$id]); $msg='Ad updated.'; }
+        }
       }
       if($a==='pretty'){ set_setting('pretty_links', isset($_POST['pretty']) ? '1' : '0'); $msg='Pretty links '.(isset($_POST['pretty']) ? 'ON (/CODE)' : 'OFF (/go.php?c=CODE)').'.'; }
       if($a==='pass'){
@@ -121,7 +147,7 @@ if(!empty($_SESSION['admin'])){
 
     <h2 style="margin-top:34px">Ads (HTML allowed — admin only)</h2>
     <p class="small muted">Multiple ads render on the Ads page in order. Add, edit, toggle or delete below.</p>
-    <?php $ads=[]; try{ $ads=$pdo->query("SELECT id,html,active,created_at FROM ads ORDER BY sort_order ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC); }catch(Exception $e){} ?>
+    <?php $ads=[]; try{ $ads=$pdo->query("SELECT id,kind,media_url,link_url,title,html,active,created_at FROM ads ORDER BY sort_order ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC); }catch(Exception $e){} ?>
     <?php foreach($ads as $ad): ?>
     <div class="glass" style="padding:14px;margin-bottom:12px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -132,13 +158,39 @@ if(!empty($_SESSION['admin'])){
         </div>
       </div>
       <form method="post" style="margin-top:10px"><input type="hidden" name="csrf" value="<?= e($tok) ?>"><input type="hidden" name="action" value="ad_update"><input type="hidden" name="ad_id" value="<?= (int)$ad['id'] ?>">
-        <textarea name="ad_html" rows="3"><?= e($ad['html']) ?></textarea>
+        <label>Kind</label>
+        <select name="ad_kind">
+          <?php foreach(['html','video','image','banner','poster'] as $k): ?>
+            <option value="<?= e($k) ?>" <?= ($ad['kind'] ?? 'html')===$k?'selected':'' ?>><?= e($k) ?></option>
+          <?php endforeach; ?>
+        </select>
+        <label>Media URL (video/image/banner/poster)</label>
+        <input type="url" name="ad_media_url" value="<?= e($ad['media_url'] ?? '') ?>" placeholder="https://example.com/media.mp4">
+        <label>Click URL (optional)</label>
+        <input type="url" name="ad_link_url" value="<?= e($ad['link_url'] ?? '') ?>" placeholder="https://example.com/landing">
+        <label>Title (optional)</label>
+        <input type="text" name="ad_title" value="<?= e($ad['title'] ?? '') ?>" placeholder="Ad title">
+        <label>Raw HTML (used when kind=html)</label>
+        <textarea name="ad_html" rows="3"><?= e($ad['html'] ?? '') ?></textarea>
         <p style="margin-top:8px"><button class="btn small" type="submit">Save changes</button></p></form>
     </div>
     <?php endforeach; ?>
     <div class="glass" style="padding:18px;margin-top:14px">
       <h3 style="margin:0 0 10px">Add new ad</h3>
       <form method="post"><input type="hidden" name="csrf" value="<?= e($tok) ?>"><input type="hidden" name="action" value="ad_add">
+        <label>Kind</label>
+        <select name="ad_kind">
+          <?php foreach(['html','video','image','banner','poster'] as $k): ?>
+            <option value="<?= e($k) ?>"><?= e($k) ?></option>
+          <?php endforeach; ?>
+        </select>
+        <label>Media URL (video/image/banner/poster)</label>
+        <input type="url" name="ad_media_url" placeholder="https://example.com/media.mp4">
+        <label>Click URL (optional)</label>
+        <input type="url" name="ad_link_url" placeholder="https://example.com/landing">
+        <label>Title (optional)</label>
+        <input type="text" name="ad_title" placeholder="Ad title">
+        <label>Raw HTML (used when kind=html)</label>
         <textarea name="ad_html" rows="4" placeholder="<strong>Advertisement</strong> — your banner here."></textarea>
         <p style="margin-top:10px"><button class="btn small" type="submit">Add ad</button></p></form>
     </div>

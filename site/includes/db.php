@@ -33,6 +33,12 @@ function db(){
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )");
   $pdo->exec("CREATE INDEX IF NOT EXISTS idx_ads_active ON ads(active, sort_order)");
+  // Backfill columns for structured media ads (keeps raw HTML support).
+  $cols = array_column($pdo->query("PRAGMA table_info(ads)")->fetchAll(PDO::FETCH_ASSOC), 'name');
+  if(!in_array('kind', $cols, true)) $pdo->exec("ALTER TABLE ads ADD COLUMN kind TEXT NOT NULL DEFAULT 'html'");
+  if(!in_array('media_url', $cols, true)) $pdo->exec("ALTER TABLE ads ADD COLUMN media_url TEXT");
+  if(!in_array('link_url', $cols, true)) $pdo->exec("ALTER TABLE ads ADD COLUMN link_url TEXT");
+  if(!in_array('title', $cols, true)) $pdo->exec("ALTER TABLE ads ADD COLUMN title TEXT");
   $pdo->exec("CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT)");
   $pdo->exec("CREATE TABLE IF NOT EXISTS rate_hits(ip TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0)");
   return $pdo;
