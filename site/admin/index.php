@@ -23,7 +23,7 @@ if(!empty($_SESSION['admin'])){
       if($a==='delete' && post_str('code')!==''){ $c = post_str('code'); $pdo->prepare("DELETE FROM links WHERE code=?")->execute([$c]); $pdo->prepare("DELETE FROM clicks_log WHERE code=? COLLATE NOCASE")->execute([$c]); $msg='Link deleted.'; }
       if($a==='ad_add'){
         $kind = post_str('ad_kind');
-        if(!in_array($kind, ['html','video','image','banner','poster'], true)) $kind='html';
+        if(!in_array($kind, ['html','video','image'], true)) $kind='html';
         $media = substr(post_str('ad_media_url'),0,2000);
         $link = substr(post_str('ad_link_url'),0,2000);
         $title = substr(post_str('ad_title'),0,200);
@@ -59,7 +59,7 @@ if(!empty($_SESSION['admin'])){
       if($a==='ad_update' && post_str('ad_id')!==''){
         $id = (int)post_str('ad_id');
         $kind = post_str('ad_kind');
-        if(!in_array($kind, ['html','video','image','banner','poster'], true)) $kind='html';
+        if(!in_array($kind, ['html','video','image'], true)) $kind='html';
         $media = substr(post_str('ad_media_url'),0,2000);
         $link = substr(post_str('ad_link_url'),0,2000);
         $title = substr(post_str('ad_title'),0,200);
@@ -172,7 +172,7 @@ if(!empty($_SESSION['admin'])){
       <form method="post" style="margin-top:10px"><input type="hidden" name="csrf" value="<?= e($tok) ?>"><input type="hidden" name="action" value="ad_update"><input type="hidden" name="ad_id" value="<?= (int)$ad['id'] ?>">
         <label>Kind</label>
         <select name="ad_kind">
-          <?php foreach(['html','video','image','banner','poster'] as $k): ?>
+          <?php foreach(['html','video','image'] as $k): ?>
             <option value="<?= e($k) ?>" <?= ($ad['kind'] ?? 'html')===$k?'selected':'' ?>><?= e($k) ?></option>
           <?php endforeach; ?>
         </select>
@@ -192,7 +192,7 @@ if(!empty($_SESSION['admin'])){
       <form method="post"><input type="hidden" name="csrf" value="<?= e($tok) ?>"><input type="hidden" name="action" value="ad_add">
         <label>Kind</label>
         <select name="ad_kind">
-          <?php foreach(['html','video','image','banner','poster'] as $k): ?>
+          <?php foreach(['html','video','image'] as $k): ?>
             <option value="<?= e($k) ?>"><?= e($k) ?></option>
           <?php endforeach; ?>
         </select>
