@@ -23,11 +23,16 @@ if(!empty($_SESSION['admin'])){
       if($a==='delete' && post_str('code')!==''){ $c = post_str('code'); $pdo->prepare("DELETE FROM links WHERE code=?")->execute([$c]); $pdo->prepare("DELETE FROM clicks_log WHERE code=? COLLATE NOCASE")->execute([$c]); $msg='Link deleted.'; }
       if($a==='ad_add'){
         $kind = post_str('ad_kind');
-        if(!in_array($kind, ['html','video','image'], true)) $kind='html';
         $media = substr(post_str('ad_media_url'),0,2000);
         $link = substr(post_str('ad_link_url'),0,2000);
         $title = substr(post_str('ad_title'),0,200);
         $html = substr(post_str('ad_html'),0,20000);
+        // Auto-detect ad kind from media URL extension when not explicitly chosen.
+        if($media !== '' && $kind === 'html' && trim($html)===''){
+          if(preg_match('#\.(mp4|webm|ogg|mov)(\?|$)#i', $media)) $kind = 'video';
+          elseif(preg_match('#\.(jpe?g|png|gif|webp|svg|bmp)(\?|$)#i', $media)) $kind = 'image';
+        }
+        if(!in_array($kind, ['html','video','image'], true)) $kind='html';
         $badUrl = false;
         if($kind !== 'html'){
           if($media !== '' && !preg_match('#^https?://#i', $media)) $badUrl = true;
@@ -59,11 +64,16 @@ if(!empty($_SESSION['admin'])){
       if($a==='ad_update' && post_str('ad_id')!==''){
         $id = (int)post_str('ad_id');
         $kind = post_str('ad_kind');
-        if(!in_array($kind, ['html','video','image'], true)) $kind='html';
         $media = substr(post_str('ad_media_url'),0,2000);
         $link = substr(post_str('ad_link_url'),0,2000);
         $title = substr(post_str('ad_title'),0,200);
         $html = substr(post_str('ad_html'),0,20000);
+        // Auto-detect ad kind from media URL extension when not explicitly chosen.
+        if($media !== '' && $kind === 'html' && trim($html)===''){
+          if(preg_match('#\.(mp4|webm|ogg|mov)(\?|$)#i', $media)) $kind = 'video';
+          elseif(preg_match('#\.(jpe?g|png|gif|webp|svg|bmp)(\?|$)#i', $media)) $kind = 'image';
+        }
+        if(!in_array($kind, ['html','video','image'], true)) $kind='html';
         $badUrl = false;
         if($kind !== 'html'){
           if($media !== '' && !preg_match('#^https?://#i', $media)) $badUrl = true;
@@ -91,7 +101,7 @@ if(!empty($_SESSION['admin'])){
   $q = trim(get_str('q'));
   $per = 50; $page = max(1, (int)get_str('page'));
   $where = ''; $args = [];
-  if($q !== ''){ $where = ' WHERE code LIKE ? COLLATE NOCASE OR long_url LIKE ? COLLATE NOCASE'; $like = '%'.str_replace(['%','_'], ['\\%','\\_'], $q).'%'; $args = [$like, $like]; }
+  if($q !== ''){ $where = " WHERE (code LIKE ? ESCAPE '\\' COLLATE NOCASE OR long_url LIKE ? ESCAPE '\\' COLLATE NOCASE)"; $like = '%'.str_replace(['%','_'], ['\\%','\\_'], $q).'%'; $args = [$like, $like]; }
   $links = []; $totalLinks = 0;
   try{
     $cs = $pdo->prepare("SELECT COUNT(*) FROM links".$where); $cs->execute($args); $totalLinks = (int)$cs->fetchColumn();
@@ -112,8 +122,14 @@ if(!empty($_SESSION['admin'])){
   <title>Admin — <?= e(SITE_NAME) ?></title><link rel="stylesheet" href="../assets/css/style.css?v=<?= (int)(@filemtime(__DIR__.'/../assets/css/style.css') ?: 1) ?>"></head><body>
   <div class="adminwrap">
     <h1 style="font-size:2rem">Admin Panel <span class="gold">🪔</span></h1>
-    <p><a href="../index.php">← Site</a> · <a href="analytics.php">Analytics</a> ·
-    <form method="post" style="display:inline"><input type="hidden" name="csrf" value="<?= e($tok) ?>"><input type="hidden" name="action" value="logout"><button class="btn small ghost" type="submit" style="padding:2px 8px">Logout</button></form></p>
+    <div class="adminnav">
+      <button class="hamburger" type="button" aria-label="Toggle admin menu" aria-expanded="false" onclick="var n=document.querySelector('.adminnav-links');n.classList.toggle('open');this.setAttribute('aria-expanded',n.classList.contains('open')?'true':'false');">☰</button>
+      <div class="adminnav-links" onclick="if(event.target.tagName==='A'){var n=document.querySelector('.adminnav-links');n.classList.remove('open');var h=document.querySelector('.adminnav .hamburger');if(h)h.setAttribute('aria-expanded','false');}">
+        <a href="../index.php">← Site</a>
+        <a href="analytics.php">Analytics</a>
+        <form method="post" style="display:inline"><input type="hidden" name="csrf" value="<?= e($tok) ?>"><input type="hidden" name="action" value="logout"><button class="btn small ghost" type="submit" style="padding:2px 8px">Logout</button></form>
+      </div>
+    </div>
     <?php if($msg) echo '<div class="ok">'.e($msg).'</div>'; if($err) echo '<div class="err">'.e($err).'</div>'; ?>
     <div class="stats"><div class="stat"><b><?= number_format((int)$totalLinks) ?></b><span>links</span></div><div class="stat"><b><?= number_format((int)$totalClicks) ?></b><span>clicks</span></div></div>
 
@@ -206,7 +222,28 @@ if(!empty($_SESSION['admin'])){
         <textarea name="ad_html" rows="4" placeholder="<strong>Advertisement</strong> — your banner here."></textarea>
         <p style="margin-top:10px"><button class="btn small" type="submit">Add ad</button></p></form>
     </div>
-  </div></body></html>
+  </div>
+  <script>
+  (function(){
+    function detectKind(url){
+      if(!url) return '';
+      if(/\.(mp4|webm|ogg|mov)(\?|$)/i.test(url)) return 'video';
+      if(/\.(jpe?g|png|gif|webp|svg|bmp)(\?|$)/i.test(url)) return 'image';
+      return '';
+    }
+    document.querySelectorAll('input[name="ad_media_url"]').forEach(function(inp){
+      inp.addEventListener('input', function(){
+        var form = inp.closest('form');
+        if(!form) return;
+        var sel = form.querySelector('select[name="ad_kind"]');
+        if(!sel) return;
+        var k = detectKind(inp.value.trim());
+        if(k && (sel.value === 'html' || sel.value === '')){ sel.value = k; }
+      });
+    });
+  })();
+  </script>
+  </body></html>
   <?php exit;
 }
 

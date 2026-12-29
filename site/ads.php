@@ -8,6 +8,11 @@ function render_ad($a){
   $kind = $a['kind'] ?? 'html';
   $media = trim((string)($a['media_url'] ?? ''));
   if($media !== '' && !preg_match('#^https?://#i', $media)) $media = '';
+  // Auto-detect kind from media URL if stored kind is html but media looks like media.
+  if($media !== '' && $kind === 'html'){
+    if(preg_match('#\.(mp4|webm|ogg|mov)(\?|$)#i', $media)) $kind = 'video';
+    elseif(preg_match('#\.(jpe?g|png|gif|webp|svg|bmp)(\?|$)#i', $media)) $kind = 'image';
+  }
   $link = trim((string)($a['link_url'] ?? ''));
   if($link !== '' && !preg_match('#^https?://#i', $link)) $link = '';
   $title = trim((string)($a['title'] ?? ''));

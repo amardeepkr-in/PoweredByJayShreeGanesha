@@ -9,7 +9,7 @@ include __DIR__.'/includes/header.php';
     <div class="glass card3d" style="overflow:hidden"><img src="assets/img/ganesh-01-full.webp" alt="Lord Ganesha"></div>
     <div>
       <p><strong>Vakratunda Mahakaya, Suryakoti Samaprabha — Nirvighnam Kuru Me Deva, Sarva Karyeshu Sarvada.</strong></p>
-      <p class="muted">Lord Ganesha — remover of obstacles, lord of beginnings — is invoked first in every auspicious venture. This site carries that blessing into a small, fast, free tool: a URL shortener wrapped in a 3D darshan gallery of twelve sacred forms.</p>
+      <p class="muted">Ganesha is the remover of obstacles and the lord of beginnings. This site pairs a free URL shortener with a gallery of twelve Ganesha forms in 3D.</p>
       <p class="muted">Built in plain PHP + SQLite so it runs anywhere, including free InfinityFree hosting. No framework bloat, no build step — upload <code>htdocs</code> and it works.</p>
       <h3>What you can do</h3>
       <ul class="muted"><li>Shorten links instantly with optional custom alias</li><li>View all 12 Ganesha forms as interactive 3D cards</li><li>Advertise in blessed slots (see <a href="ads.php">Ads page</a>)</li><li>Admin panel to manage links, clicks and ad slots</li></ul>

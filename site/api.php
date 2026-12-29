@@ -11,6 +11,11 @@ function out($ok, $data, $status = 200){
 
 if($_SERVER['REQUEST_METHOD'] !== 'POST') out(false, 'POST only.', 405);
 if(!rate_ok(RATE_LIMIT_PER_MIN)) out(false, 'Too many requests. Wait a minute and try again.', 429);
+// CSRF protection: validate token from meta header.
+if(!empty($_SERVER['HTTP_X_CSRF_TOKEN'])){
+  $expected = @csrf_token();
+  if(!hash_equals($expected, $_SERVER['HTTP_X_CSRF_TOKEN'])) out(false, 'Invalid CSRF token.', 403);
+}
 
 $r = create_link(post_str('url'), post_str('alias'));
 if(!$r['ok']) out(false, $r['error'], $r['status']);

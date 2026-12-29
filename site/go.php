@@ -18,5 +18,8 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
 header('X-Robots-Tag: noindex');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
-header('Location: '.$row['long_url'], true, 302);
+$dest = str_replace(["\r","\n"], '', (string)$row['long_url']);
+// Validate redirect target is http/https to prevent open redirect from tampered DB.
+if(!preg_match('#^https?://#i', $dest)){ http_response_code(400); header('Content-Type: text/plain; charset=utf-8'); echo 'Invalid redirect target.'; exit; }
+header('Location: '.$dest, true, 302);
 exit;

@@ -6,7 +6,7 @@ include __DIR__.'/includes/header.php';
 ?>
 <section style="padding-top:130px"><div class="wrap">
   <p class="kicker">URL Shortener</p><h1 style="font-size:clamp(1.9rem,4vw,3rem)">Shorten any link</h1>
-  <p class="lede">Paste, (optionally) choose an alias, share. Works instantly — AJAX with no-JS fallback.</p>
+  <p class="lede">Paste a long URL, pick a custom alias if you want, and share the short link. Results appear instantly.</p>
   <div class="glass shortbox card3d">
     <form id="shortenForm" method="post" action="result.php">
       <label for="longUrl">Long URL</label>

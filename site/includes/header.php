@@ -17,7 +17,7 @@ $vCss = @filemtime(__DIR__.'/../assets/css/style.css') ?: 1;
 <meta name="description" content="<?= e($pageDesc ?? 'Powered by Jay Shree Ganesha — free URL shortener with blessings, 3D darshan gallery and ads.') ?>">
 <meta name="theme-color" content="#12081F">
 <link rel="icon" type="image/webp" href="assets/img/ganesh-01-thumb.webp">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https: blob:; media-src 'self' https: blob:; connect-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta property="og:title" content="<?= e($pageTitle ?? SITE_NAME) ?>">
 <meta property="og:description" content="<?= e($pageDesc ?? 'Powered by Jay Shree Ganesha — free URL shortener with blessings, 3D darshan gallery and ads.') ?>">
@@ -27,6 +27,7 @@ $vCss = @filemtime(__DIR__.'/../assets/css/style.css') ?: 1;
 <meta name="twitter:card" content="summary_large_image">
 <meta property="og:locale" content="en_US">
 <link rel="canonical" href="<?= e($canonical) ?>">
+<meta name="csrf-token" content="<?= e(csrf_token()) ?>">
 <?php if($script === 'index.php'): ?><link rel="preload" as="image" imagesrcset="assets/img/ganesh-01-card.webp 800w, assets/img/ganesh-01-full.webp 1600w" imagesizes="100vw" fetchpriority="high"><?php endif; ?>
 <?php
 // Structured data (JSON-LD). Pages may override $jsonLd; default is WebSite.
@@ -48,7 +49,8 @@ if(!isset($jsonLd)){
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar"><div class="wrap">
   <a class="brand" href="index.php">🪔 Powered by <span>Jay Shree Ganesha</span></a>
-  <nav aria-label="Primary">
+  <button class="hamburger" type="button" aria-label="Toggle menu" aria-expanded="false" onclick="var n=document.querySelector('.topbar nav');n.classList.toggle('open');this.setAttribute('aria-expanded',n.classList.contains('open')?'true':'false');">☰</button>
+  <nav aria-label="Primary" onclick="if(event.target.tagName==='A'){var n=document.querySelector('.topbar nav');n.classList.remove('open');var h=document.querySelector('.topbar .hamburger');if(h)h.setAttribute('aria-expanded','false');}">
     <a href="index.php">Home</a><a href="shorten.php">URL Shortener</a><a href="gallery.php">3D Darshan</a><a href="about.php">About</a><a href="ads.php">Advertise</a>
   </nav>
 </div></header>

@@ -35,7 +35,13 @@ $tok = '';
 <title>Analytics — <?= e(SITE_NAME) ?></title><link rel="stylesheet" href="../assets/css/style.css?v=<?= (int)(@filemtime(__DIR__.'/../assets/css/style.css') ?: 1) ?>"></head><body>
 <div class="adminwrap">
   <h1 style="font-size:2rem">Click Analytics <span class="gold">🪔</span></h1>
-  <p><a href="index.php">← Admin</a> · <a href="../index.php">Site</a></p>
+  <div class="adminnav">
+    <button class="hamburger" type="button" aria-label="Toggle admin menu" aria-expanded="false" onclick="var n=document.querySelector('.adminnav-links');n.classList.toggle('open');this.setAttribute('aria-expanded',n.classList.contains('open')?'true':'false');">☰</button>
+    <div class="adminnav-links" onclick="if(event.target.tagName==='A'){var n=document.querySelector('.adminnav-links');n.classList.remove('open');var h=document.querySelector('.adminnav .hamburger');if(h)h.setAttribute('aria-expanded','false');}">
+      <a href="index.php">← Admin</a>
+      <a href="../index.php">Site</a>
+    </div>
+  </div>
   <p class="small muted">Read-only. Data from clicks_log.</p>
 
   <h2 style="margin-top:24px">Clicks per day (last 30 days)</h2>

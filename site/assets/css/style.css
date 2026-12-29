@@ -76,8 +76,26 @@ footer{border-top:1px solid var(--line);padding:36px 0 50px;color:#FFE9C4}
 @media(min-width:1200px){.gallery3d{grid-template-columns:repeat(4,1fr)}.grid{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:640px){.topbar .wrap{gap:10px}nav{gap:10px;font-size:.92rem}.hero{padding-top:110px}}
 
+/* Hamburger menu */
+.hamburger{display:none;background:none;border:1px solid var(--line);color:var(--cream);font-size:1.4rem;padding:4px 10px;border-radius:8px;cursor:pointer;margin-left:auto}
+@media(max-width:760px){
+  .hamburger{display:block}
+  .topbar nav{display:none;width:100%;flex-direction:column;gap:8px;padding-top:8px}
+  .topbar nav.open{display:flex}
+  .topbar nav a{padding:8px 0;font-size:1rem}
+  .topbar .wrap{flex-wrap:wrap}
+}
+
 /* Admin panel polish */
 .adminwrap{max-width:1200px;margin:0 auto;padding:40px 20px 80px}
+.adminnav{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.adminnav-links{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.adminnav .hamburger{display:none;background:none;border:1px solid var(--line);color:var(--cream);font-size:1.4rem;padding:4px 10px;border-radius:8px;cursor:pointer;margin-left:auto}
+@media(max-width:760px){
+  .adminnav .hamburger{display:block}
+  .adminnav-links{display:none;width:100%;flex-direction:column;gap:8px;padding-top:8px}
+  .adminnav-links.open{display:flex}
+}
 .adminwrap h1{font-size:2rem;margin:0 0 6px}
 .adminwrap h2{font-size:1.35rem;margin:30px 0 12px;color:var(--gold2)}
 .admingrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:18px 0}

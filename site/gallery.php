@@ -12,7 +12,7 @@ $names=[
 <section style="padding-top:130px"><div class="wrap">
   <p class="kicker">🪔 3D Darshan</p>
   <h1 style="font-size:clamp(1.9rem,4vw,3rem)">Twelve forms, <span class="gold">alive in 3D</span></h1>
-  <p class="lede">Each artwork is a floating 3D card — move your pointer to tilt it in space. Gold particles drift behind the hero on Home. All twelve images were converted to optimized WebP (17 MB → 2.1 MB) for fast darshan on any phone.</p>
+  <p class="lede">Twelve Ganesha forms, each as a 3D card you can rotate. Click any model to download it. Works on phones and desktops.</p>
   <div class="gallery3d">
   <?php for($i=1;$i<=12;$i++): $n=str_pad($i,2,'0',STR_PAD_LEFT); ?>
     <article class="gcard" id="form-<?= $i ?>">

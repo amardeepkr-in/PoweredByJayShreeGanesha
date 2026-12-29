@@ -33,7 +33,9 @@ import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
     return;
   }
 
-  canvases.forEach(function (canvas) {
+  function initView(canvas) {
+    if (canvas.dataset.loaded) return;
+    canvas.dataset.loaded = '1';
     var src = canvas.getAttribute('data-src');
     var fallback = canvas.getAttribute('data-fallback');
     if (!src) return;
@@ -86,12 +88,45 @@ import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
     });
 
     var t = 0;
-    function loop() {
-      requestAnimationFrame(loop);
+    var running = true;
+    var rafId = null;
+    function frame() {
+      rafId = null;
+      if (!running || document.hidden) return;
       t += 0.01;
       if (root) root.rotation.y = t * 0.6;
       renderer.render(scene, camera);
+      if (running && !document.hidden) rafId = requestAnimationFrame(frame);
     }
-    loop();
-  });
+    function start() { if (rafId === null && running && !document.hidden) rafId = requestAnimationFrame(frame); }
+    function stop() { if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; } }
+    start();
+
+    // Stop rendering when canvas leaves viewport or tab is hidden to save GPU/CPU.
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (en) {
+        var next = !!en[0].isIntersecting;
+        if (next === running) return;
+        running = next;
+        if (running) start(); else stop();
+      }, { threshold: 0 }).observe(canvas);
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) stop(); else start();
+    });
+  }
+
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) {
+          initView(e.target);
+          io.unobserve(e.target);
+        }
+      });
+    }, { rootMargin: '200px' });
+    canvases.forEach(function (c) { io.observe(c); });
+  } else {
+    canvases.forEach(initView);
+  }
 })();

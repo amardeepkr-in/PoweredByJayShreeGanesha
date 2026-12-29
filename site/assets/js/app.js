@@ -51,7 +51,11 @@
       var p = document.createElement('p'); p.className='muted'; p.textContent='Shrinking…'; box.appendChild(p);
       // AJAX always hits api.php (JSON); no-JS fallback posts to result.php (HTML)
       var apiUrl = 'api.php';
-      fetch(apiUrl, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({url:url, alias:alias})})
+      var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      var csrfVal = csrfMeta ? csrfMeta.getAttribute('content') : '';
+      var hdrs = {'Content-Type':'application/x-www-form-urlencoded'};
+      if(csrfVal) hdrs['X-CSRF-Token'] = csrfVal;
+      fetch(apiUrl, {method:'POST', headers:hdrs, body:new URLSearchParams({url:url, alias:alias})})
         .then(function(r){ return r.json(); })
         .then(function(j){
           box.textContent='';

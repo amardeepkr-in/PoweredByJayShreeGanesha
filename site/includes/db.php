@@ -24,6 +24,7 @@ function db(){
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )");
   $pdo->exec("CREATE INDEX IF NOT EXISTS idx_clicks_code ON clicks_log(code)");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_clicks_created ON clicks_log(created_at)");
   $pdo->exec("CREATE INDEX IF NOT EXISTS idx_links_created ON links(created_at)");
   $pdo->exec("CREATE TABLE IF NOT EXISTS ads(
     id INTEGER PRIMARY KEY AUTOINCREMENT,

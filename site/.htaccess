@@ -15,7 +15,7 @@ RewriteRule ^config\.php$ - [F,L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_URI} !\.(php|css|js|webp|png|jpg|jpeg|gif|ico|svg|html|txt|xml)$ [NC]
-RewriteRule ^([A-Za-z0-9\-_]{3,30})/?$ go.php?c=$1 [L,QSA]
+RewriteRule ^([A-Za-z0-9_-]{3,30})/?$ go.php?c=$1 [L,QSA]
 # Security headers (server-level copies; pages also carry a CSP meta)
 <IfModule mod_headers.c>
   Header set X-Content-Type-Options "nosniff"

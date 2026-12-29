@@ -19,8 +19,8 @@ try{ $r = db()->query("SELECT COUNT(*) AS n, COALESCE(SUM(clicks),0) AS c FROM l
   <canvas id="webgl" aria-hidden="true"></canvas>
   <div class="wrap">
     <p class="kicker">🪔 Vakratunda Mahakaya · Suryakoti Samaprabha</p>
-    <h1>Shrink the link.<br><span class="gold">Keep the blessing.</span></h1>
-    <p class="lede">Free URL shortener powered by Jay Shree Ganesha — paste a long link, get a short one instantly. No sign-up. Twelve sacred forms in a living 3D darshan gallery below.</p>
+    <h1>Short links,<br><span class="gold">made by hand.</span></h1>
+    <p class="lede">A free URL shortener with optional custom aliases. Paste a long link, get a short one. No account needed. The gallery below has twelve Ganesha forms in 3D.</p>
 
     <div class="glass shortbox card3d">
       <form id="shortenForm" method="post" action="result.php">
