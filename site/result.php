@@ -2,11 +2,13 @@
 // No-JS fallback target: same logic as api.php (shared create_link), HTML output.
 // POST success uses PRG (303 -> GET ?c=CODE) so a refresh never creates a duplicate.
 require_once __DIR__.'/config.php'; require_once __DIR__.'/includes/db.php'; maybe_force_https();
-$pageTitle = 'Your short link — '.SITE_NAME;
+$pageTitle = 'Your short link: '.SITE_NAME;
 $ok = false; $err = ''; $short = ''; $code = ''; $long = '';
 
 if($_SERVER['REQUEST_METHOD'] === 'POST'){
-  if(!rate_ok(RATE_LIMIT_PER_MIN)){
+  if(!csrf_check()){
+    $err = 'Security token expired. Reload the page and try again.';
+  } elseif(!rate_ok(RATE_LIMIT_PER_MIN)){
     $err = 'Too many requests. Wait a minute.';
   } else {
     $r = create_link(post_str('url'), post_str('alias'));
@@ -31,16 +33,22 @@ if($_SERVER['REQUEST_METHOD'] === 'POST'){
 }
 include __DIR__.'/includes/header.php';
 ?>
-<section style="padding-top:130px"><div class="wrap" style="max-width:720px">
-  <p class="kicker">URL Shortener</p><h1 style="font-size:clamp(1.8rem,4vw,2.6rem)">Your short link</h1>
+<section class="pagehead"><div class="wrap result-narrow">
+  <p class="kicker">URL Shortener</p><h1>Your short link</h1>
   <?php if($ok): ?>
-    <div class="result" style="margin-top:16px">🪔 Blessed and shortened:<br><code style="font-size:1.15rem"><?= e($short) ?></code>
+    <div class="result">Blessed and shortened:<br><code><?= e($short) ?></code>
     <p class="small muted">Destination: <?= e($long) ?></p>
     <p><button class="btn small" type="button" data-copy="<?= e($short) ?>">Copy</button>
-    <a class="btn small ghost" href="<?= e($short) ?>" target="_blank" rel="noopener">Open ↗</a></p></div>
+    <a class="btn small ghost" href="<?= e($short) ?>" target="_blank" rel="noopener">Open ↗</a></p>
+    <div class="share-row">
+      <?php $shareText = 'Blessed short link: '.$short; ?>
+      <a class="share-btn" href="https://wa.me/?text=<?= urlencode($shareText) ?>" target="_blank" rel="noopener">WhatsApp</a>
+      <a class="share-btn" href="https://twitter.com/intent/tweet?text=<?= urlencode($shareText) ?>" target="_blank" rel="noopener">X</a>
+      <a class="share-btn" href="https://t.me/share/url?url=<?= urlencode($short) ?>&amp;text=<?= urlencode('Blessed short link') ?>" target="_blank" rel="noopener">Telegram</a>
+    </div></div>
   <?php else: ?>
     <div class="err"><?= e($err ?: 'Something went wrong.') ?></div>
   <?php endif; ?>
-  <p style="margin-top:18px"><a class="btn" href="shorten.php">← Shorten another</a> <a class="btn ghost" href="index.php">Home</a></p>
+  <p class="result-actions"><a class="btn" href="shorten.php">← Shorten another</a> <a class="btn ghost" href="index.php">Home</a></p>
 </div></section>
 <?php include __DIR__.'/includes/footer.php'; ?>

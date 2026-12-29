@@ -1,0 +1,14 @@
+# Runtime state: SQLite DBs and WAL sidecars (auto-created by site/includes/db.php)
+data/
+site/data/*.sqlite*
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Tool state (not project code)
+.freebuff/
+.perch/

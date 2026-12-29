@@ -14,13 +14,15 @@ $vCss = @filemtime(__DIR__.'/../assets/css/style.css') ?: 1;
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($pageTitle ?? SITE_NAME) ?></title>
-<meta name="description" content="<?= e($pageDesc ?? 'Powered by Jay Shree Ganesha — free URL shortener with blessings, 3D darshan gallery and ads.') ?>">
+<meta name="description" content="<?= e($pageDesc ?? 'Powered by Jay Shree Ganesha: free URL shortener with a 3D darshan gallery and ads.') ?>">
 <meta name="theme-color" content="#12081F">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="icon" type="image/webp" href="assets/img/ganesh-01-thumb.webp">
+<link rel="apple-touch-icon" href="assets/img/ganesh-01-thumb.webp">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https: blob:; media-src 'self' https: blob:; connect-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta property="og:title" content="<?= e($pageTitle ?? SITE_NAME) ?>">
-<meta property="og:description" content="<?= e($pageDesc ?? 'Powered by Jay Shree Ganesha — free URL shortener with blessings, 3D darshan gallery and ads.') ?>">
+<meta property="og:description" content="<?= e($pageDesc ?? 'Powered by Jay Shree Ganesha: free URL shortener with a 3D darshan gallery and ads.') ?>">
 <meta property="og:type" content="website">
 <meta property="og:url" content="<?= e($canonical) ?>">
 <meta property="og:image" content="<?= e($canonScheme.$canonHost.'/assets/img/ganesh-01-card.webp') ?>">
@@ -48,10 +50,12 @@ if(!isset($jsonLd)){
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar"><div class="wrap">
-  <a class="brand" href="index.php">🪔 Powered by <span>Jay Shree Ganesha</span></a>
-  <button class="hamburger" type="button" aria-label="Toggle menu" aria-expanded="false" onclick="var n=document.querySelector('.topbar nav');n.classList.toggle('open');this.setAttribute('aria-expanded',n.classList.contains('open')?'true':'false');">☰</button>
-  <nav aria-label="Primary" onclick="if(event.target.tagName==='A'){var n=document.querySelector('.topbar nav');n.classList.remove('open');var h=document.querySelector('.topbar .hamburger');if(h)h.setAttribute('aria-expanded','false');}">
-    <a href="index.php">Home</a><a href="shorten.php">URL Shortener</a><a href="gallery.php">3D Darshan</a><a href="about.php">About</a><a href="ads.php">Advertise</a>
+  <a class="brand" href="index.php"><span class="brand-dot" aria-hidden="true"></span>Powered by <span>Jay Shree Ganesha</span></a>
+  <button class="hamburger" type="button" aria-label="Toggle menu" aria-expanded="false">☰</button>
+  <nav aria-label="Primary">
+    <?php $nav=[['index.php','Home'],['shorten.php','URL Shortener'],['gallery.php','3D Darshan'],['about.php','About'],['ads.php','Advertise']]; foreach($nav as [$href,$label]): ?>
+    <a href="<?= e($href) ?>" <?= $script===$href?'class="active" aria-current="page"':'' ?>><?= e($label) ?></a>
+    <?php endforeach; ?>
   </nav>
 </div></header>
 <main id="main">

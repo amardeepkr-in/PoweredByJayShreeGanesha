@@ -10,7 +10,7 @@ $locked = $existing !== '' && strpos($existing,'CHANGE_ME')===false;
 $msg=''; $err='';
 $tok = csrf_token();
 if($locked){
-  $err='Setup is locked — an admin password is already set. Log in at admin/ to change it, and delete install.php from the server.';
+  $err='Setup is locked: an admin password is already set. Log in at admin/ to change it, and delete install.php from the server.';
 } elseif($_SERVER['REQUEST_METHOD']==='POST'){
   if(!csrf_check()){
     $err='Security token expired. Reload the page and try again.';
@@ -23,15 +23,21 @@ if($locked){
 }
 ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#12081F"><meta name="robots" content="noindex">
-<title>Install — PoweredByJayShreeGanesha</title>
-<link rel="stylesheet" href="assets/css/style.css?v=<?= (int)(@filemtime(__DIR__.'/assets/css/style.css') ?: 1) ?>"></head><body><div class="wrap" style="max-width:560px;padding:60px 20px">
-<div class="glass" style="padding:24px"><h1 style="font-size:1.7rem">Setup 🪔</h1>
+<title>Install: PoweredByJayShreeGanesha</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/css/style.css?v=<?= (int)(@filemtime(__DIR__.'/assets/css/style.css') ?: 1) ?>"></head><body>
+<div class="auth-wrap">
+<div class="glass auth-card">
+  <p class="hero-badge">One-time setup</p>
+  <h1>Set the <span class="gold">admin password</span></h1>
+  <p class="muted">This page locks itself the moment a password is saved. Then delete <code>install.php</code> from the server.</p>
 <?php if($msg) echo '<div class="ok">'.e($msg).'</div>'; if($err) echo '<div class="err">'.e($err).'</div>'; ?>
 <?php if(!$locked): ?>
 <form method="post"><input type="hidden" name="csrf" value="<?= e($tok) ?>">
 <label for="pass">New admin password (min 10)</label><input type="password" id="pass" name="pass" required minlength="10" autocomplete="new-password">
 <label for="pass2">Repeat password</label><input type="password" id="pass2" name="pass2" required minlength="10" autocomplete="new-password">
-<p><button class="btn" type="submit">Save password</button></p></form>
+<p style="margin-top:18px"><button class="btn" type="submit">Save password</button></p></form>
 <?php endif; ?>
-<p class="small muted">Username stays <code>admin</code>. This page only works until a password is set — after that it locks itself. Delete the file anyway.</p>
-<p class="small"><a href="index.php">← Home</a> · <a href="admin/">Admin login →</a></p></div></div></body></html>
+<p class="small muted">Username stays <code>admin</code>. Use a long, unique password. This is the only gate on the panel.</p>
+<p class="btn-row"><a href="index.php">← Home</a> · <a href="admin/">Admin login →</a></p>
+</div></div></body></html>

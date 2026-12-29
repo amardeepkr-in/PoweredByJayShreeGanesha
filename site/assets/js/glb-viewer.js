@@ -10,7 +10,7 @@ import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
     img.src = src;
     img.alt = canvas.getAttribute('aria-label') || 'Ganesha form';
     img.style.width = '100%';
-    img.style.height = '240px';
+    img.style.height = '100%';
     img.style.objectFit = 'cover';
     img.style.display = 'block';
     canvas.replaceWith(img);
@@ -88,16 +88,32 @@ import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
     });
 
     var t = 0;
+    var userRot = 0; // drag offset, added on top of the auto-rotation
+    var dragging = false;
+    var lastX = 0;
     var running = true;
     var rafId = null;
     function frame() {
-      rafId = null;
-      if (!running || document.hidden) return;
-      t += 0.01;
-      if (root) root.rotation.y = t * 0.6;
+      if (!running || document.hidden) { rafId = null; return; }
+      if (!dragging) t += 0.01;
+      if (root) root.rotation.y = t * 0.6 + userRot;
       renderer.render(scene, camera);
       if (running && !document.hidden) rafId = requestAnimationFrame(frame);
     }
+    // Drag to rotate: pointer-captured, works with mouse, pen and touch.
+    canvas.addEventListener('pointerdown', function (e) {
+      dragging = true; lastX = e.clientX;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    canvas.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      userRot += (e.clientX - lastX) * 0.012;
+      lastX = e.clientX;
+    });
+    function endDrag() { dragging = false; }
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('pointerleave', function () { if (dragging) endDrag(); });
     function start() { if (rafId === null && running && !document.hidden) rafId = requestAnimationFrame(frame); }
     function stop() { if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; } }
     start();

@@ -40,8 +40,12 @@ function db(){
   if(!in_array('media_url', $cols, true)) $pdo->exec("ALTER TABLE ads ADD COLUMN media_url TEXT");
   if(!in_array('link_url', $cols, true)) $pdo->exec("ALTER TABLE ads ADD COLUMN link_url TEXT");
   if(!in_array('title', $cols, true)) $pdo->exec("ALTER TABLE ads ADD COLUMN title TEXT");
+  // Multiple click targets per ad (JSON array of URLs). link_url stays as the
+  // primary/first target so legacy single-link ads keep working untouched.
+  if(!in_array('link_urls', $cols, true)) $pdo->exec("ALTER TABLE ads ADD COLUMN link_urls TEXT");
   // Normalize legacy banner/poster kinds into image.
   try{ $pdo->exec("UPDATE ads SET kind='image' WHERE kind IN ('banner','poster')"); }catch(Exception $e){}
+  
   $pdo->exec("CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT)");
   $pdo->exec("CREATE TABLE IF NOT EXISTS rate_hits(ip TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0)");
   return $pdo;
@@ -106,26 +110,63 @@ function get_str($k){
   $v = $_GET[$k] ?? '';
   return is_string($v) ? $v : '';
 }
-function rate_ok($limit){
-  $ip = client_ip(); $now = time(); $win = 60;
-  $pdo = db();
-  // BEGIN IMMEDIATE makes read-modify-write atomic; parallel hits can't both slip past the limit.
-  try{ $pdo->exec('BEGIN IMMEDIATE'); }catch(Exception $e){ return true; }
-  try{
-    $s = $pdo->prepare("SELECT window_start,count FROM rate_hits WHERE ip=?"); $s->execute([$ip]); $r = $s->fetch(PDO::FETCH_ASSOC);
-    if(!$r || ($now - (int)$r['window_start']) >= $win){
-      $pdo->prepare("INSERT INTO rate_hits(ip,window_start,count) VALUES(?,?,1) ON CONFLICT(ip) DO UPDATE SET window_start=excluded.window_start,count=1")->execute([$ip,$now]);
-      $pdo->exec('COMMIT');
-      return true;
-    }
-    if((int)$r['count'] >= $limit){ $pdo->exec('COMMIT'); return false; }
-    $pdo->prepare("UPDATE rate_hits SET count=count+1 WHERE ip=?")->execute([$ip]);
-    $pdo->exec('COMMIT');
-    return true;
-  }catch(Exception $e){
-    try{ $pdo->exec('ROLLBACK'); }catch(Exception $ignored){}
-    return true; // fail open: a rate-table error must not take the shortener down
+// Bots, crawlers and automations are welcome on this project — no request
+// volume limits, no User-Agent filtering, ever. This helper always allows and
+// is kept as a no-op so existing call sites stay harmless. The legacy
+// rate_hits table is left in place for old DBs; nothing writes to it now.
+function rate_ok($limit = 0){
+  return true;
+}
+
+// Detect an ad's media kind from its URL, even when the stored kind is wrong
+// (e.g. left as 'html' while a media URL was pasted). Returns 'video',
+// 'image', or '' when the URL is not recognizably media. Query strings and
+// fragments are ignored; file names are matched case-insensitively.
+function detect_ad_kind($url){
+  $url = trim((string)$url);
+  if($url === '') return '';
+  $path = $url;
+  if(($p = parse_url($url, PHP_URL_PATH)) !== false && $p !== null && $p !== '') $path = $p;
+  if(preg_match('#\.(mp4|webm|ogg|ogv|mov|m4v|mkv)(\?|$)#i', $path)) return 'video';
+  if(preg_match('#\.(jpe?g|png|gif|webp|avif|svg|bmp|ico)(\?|$)#i', $path)) return 'image';
+  // Extension-less media endpoints (CDNs, signed URLs, proxy wrappers).
+  if(preg_match('#(media|video|image|banner|poster|ad|ads)[^/]*\.(mp4|webm|ogg|mov|jpe?g|png|gif|webp|svg)#i', $url)) return 'video';
+  return '';
+}
+
+// Accept http/https URLs only. Returns the trimmed URL or ''.
+function safe_http_url($u){
+  $u = trim((string)$u);
+  return preg_match('#^https?://#i', $u) ? substr($u, 0, 2000) : '';
+}
+
+// Split a pasted textarea of links (one per line, comma, or space separated)
+// into a de-duplicated list of valid http/https URLs.
+function parse_ad_links($raw){
+  $out = [];
+  $parts = preg_split('/[\r\n,;]+|\s+/', trim((string)$raw), -1, PREG_SPLIT_NO_EMPTY);
+  if($parts === false) return $out;
+  foreach($parts as $p){
+    $u = safe_http_url($p);
+    if($u !== '' && !in_array($u, $out, true)) $out[] = $u;
   }
+  return $out;
+}
+
+// Resolve the click targets for an ad: the stored multi-link JSON wins when
+// present, then link_url, then any URL found inside raw HTML.
+function ad_link_targets($a){
+  $out = [];
+  $decoded = [];
+  if(!empty($a['link_urls'])){ $decoded = json_decode((string)$a['link_urls'], true); if(!is_array($decoded)) $decoded = []; }
+  foreach($decoded as $u){ $u = safe_http_url($u); if($u !== '' && !in_array($u, $out, true)) $out[] = $u; }
+  if(!$out && !empty($a['link_url'])){ $u = safe_http_url($a['link_url']); if($u !== '') $out[] = $u; }
+  if(!$out && !empty($a['html'])){
+    if(preg_match_all('#href\s*=\s*["\'](https?://[^"\']+)["\']#i', (string)$a['html'], $m)){
+      foreach($m[1] as $u){ $u = safe_http_url($u); if($u !== '' && !in_array($u, $out, true)) $out[] = $u; }
+    }
+  }
+  return $out;
 }
 function prune_caches(){
   // Drops stale rate/login rows and caps clicks_log so the SQLite file can't grow forever.

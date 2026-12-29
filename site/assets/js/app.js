@@ -2,14 +2,14 @@
 (function(){
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  if(!reduce){
+  if(!reduce && window.matchMedia('(hover:hover) and (pointer:fine)').matches){
     document.querySelectorAll('.card3d,.tilt').forEach(function(el){
       el.addEventListener('pointermove', function(e){
         if(e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
         var r = el.getBoundingClientRect();
         var x = (e.clientX - r.left)/r.width - .5;
         var y = (e.clientY - r.top)/r.height - .5;
-        el.style.transform = 'perspective(900px) rotateX('+(-y*10)+'deg) rotateY('+(x*12)+'deg) translateY(-4px)';
+        el.style.transform = 'perspective(900px) rotateX('+(-y*6)+'deg) rotateY('+(x*8)+'deg) translateY(-2px)';
       });
       el.addEventListener('pointerleave', function(){ el.style.transform=''; });
     });
@@ -33,6 +33,47 @@
   document.querySelectorAll('[data-copy]').forEach(function(btn){
     btn.addEventListener('click', function(){ copyText(btn.getAttribute('data-copy'), btn); });
   });
+
+  // Share row: native share where available, else WhatsApp / X / Telegram links.
+  function shareRow(short, dest){
+    var row = document.createElement('div'); row.className = 'share-row';
+    var text = 'Blessed short link: ' + short;
+    if(navigator.share){
+      var sb = document.createElement('button'); sb.type='button'; sb.className='share-btn'; sb.textContent='Share ↗';
+      sb.addEventListener('click', function(){ navigator.share({title: document.title, text: text, url: short}).catch(function(){}); });
+      row.appendChild(sb);
+    }
+    [['WhatsApp','https://wa.me/?text=' + encodeURIComponent(text)],
+     ['X','https://twitter.com/intent/tweet?text=' + encodeURIComponent(text)],
+     ['Telegram','https://t.me/share/url?url=' + encodeURIComponent(short) + '&text=' + encodeURIComponent('Blessed short link')]].forEach(function(s){
+      var a = document.createElement('a'); a.className='share-btn'; a.href=s[1]; a.target='_blank'; a.rel='noopener'; a.textContent=s[0]; row.appendChild(a);
+    });
+    return row;
+  }
+
+  // Local history (this browser only): last 5 links created here.
+  function historyKey(){ return 'pbjsg_history_v1'; }
+  function loadHistory(){ try{ return JSON.parse(localStorage.getItem(historyKey()) || '[]'); }catch(e){ return []; } }
+  function saveHistory(list){ try{ localStorage.setItem(historyKey(), JSON.stringify(list.slice(0,5))); }catch(e){} }
+  function renderHistory(){
+    var box = document.getElementById('recentLinks'); if(!box) return;
+    var list = loadHistory();
+    if(!list.length){ box.hidden = true; box.innerHTML=''; return; }
+    box.hidden = false;
+    box.innerHTML = '';
+    var h = document.createElement('h3'); h.textContent = 'Your recent links'; box.appendChild(h);
+    list.forEach(function(item){
+      var d = document.createElement('div'); d.className = 'recent-item';
+      var c = document.createElement('code'); c.textContent = item.short; d.appendChild(c);
+      var dest = document.createElement('span'); dest.className='dest'; dest.textContent = item.url; d.appendChild(dest);
+      var acts = document.createElement('span'); acts.className='acts';
+      var b = document.createElement('button'); b.type='button'; b.className='btn small ghost'; b.textContent='Copy';
+      b.addEventListener('click', function(){ copyText(item.short, b); }); acts.appendChild(b);
+      var a = document.createElement('a'); a.className='btn small ghost'; a.href=item.short; a.target='_blank'; a.rel='noopener'; a.textContent='Open ↗'; acts.appendChild(a);
+      d.appendChild(acts); box.appendChild(d);
+    });
+  }
+  renderHistory();
 
   var form = document.getElementById('shortenForm');
   if(form){
@@ -68,6 +109,9 @@
             btn.addEventListener('click', function(){ copyText(j.short, btn); });
             wrap.appendChild(btn);
             var a = document.createElement('a'); a.href=j.short; a.target='_blank'; a.rel='noopener'; a.textContent=' Open ↗'; wrap.appendChild(a);
+            box.appendChild(shareRow(j.short, j.url));
+            var hist = loadHistory().filter(function(x){ return x.short !== j.short; });
+            hist.unshift({short: j.short, url: j.url}); saveHistory(hist); renderHistory();
           } else {
             wrap.textContent = j.error || 'We could not shorten that link. Check the URL and try again.';
           }
@@ -77,4 +121,91 @@
         .finally(function(){ if(submitBtn){ submitBtn.disabled = false; submitBtn.textContent = btnLabel; } });
     });
   }
+  // Gallery filter: search + form-range chips (no inline handlers, CSP-safe).
+  (function(){
+    var cards = Array.prototype.slice.call(document.querySelectorAll('.gcard'));
+    if(!cards.length) return;
+    var search = document.getElementById('gSearch');
+    var count = document.getElementById('gCount');
+    var empty = document.getElementById('gEmpty');
+    var range = 'all';
+    function apply(){
+      var q = (search.value || '').trim().toLowerCase();
+      var shown = 0;
+      cards.forEach(function(card){
+        var num = parseInt(card.dataset.num, 10);
+        var inRange = range === 'all' || (num >= parseInt(range.split('-')[0], 10) && num <= parseInt(range.split('-')[1], 10));
+        var matches = !q || card.dataset.name.toLowerCase().indexOf(q) !== -1 || ('form ' + num).indexOf(q) !== -1;
+        var show = inRange && matches;
+        card.style.display = show ? '' : 'none';
+        if(show) shown++;
+      });
+      count.textContent = shown + ' of 12 shown';
+      empty.hidden = shown !== 0;
+    }
+    if(search) search.addEventListener('input', apply);
+    document.querySelectorAll('[data-filter]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        range = btn.dataset.filter;
+        document.querySelectorAll('[data-filter]').forEach(function(b){ b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+        apply();
+      });
+    });
+    apply();
+  })();
+  // Live alias preview: show the would-be short URL as the user types.
+  document.querySelectorAll('#alias').forEach(function(aliasEl){
+    var preview = document.getElementById('aliasPreview');
+    if(!preview) return;
+    aliasEl.addEventListener('input', function(){
+      var v = aliasEl.value.trim();
+      if(!v){ preview.innerHTML=''; return; }
+      var ok = /^[A-Za-z0-9\-_]{3,30}$/.test(v);
+      var host = document.querySelector('meta[name="csrf-token"]') ? location.origin : '';
+      var link = document.createElement('span'); link.className='muted small';
+      if(ok){
+        link.appendChild(document.createTextNode('You will get '));
+        var code = document.createElement('code'); code.textContent = host + '/' + v; link.appendChild(code);
+      } else {
+        link.textContent = 'Alias: 3–30 chars, letters / numbers / - / _ only.';
+      }
+      preview.innerHTML=''; preview.appendChild(link);
+    });
+  });
+  // Confirm-before-submit for forms marked data-confirm (CSP-safe: no inline handlers).
+  document.addEventListener('submit', function(e){
+    var form = e.target.closest && e.target.closest('form[data-confirm]');
+    if(form && !window.confirm(form.getAttribute('data-confirm'))) e.preventDefault();
+  });
+  // Ad media URL auto-detect: kind select follows the file extension (admin only).
+  document.querySelectorAll('input[name="ad_media_url"]').forEach(function(inp){
+    inp.addEventListener('input', function(){
+      var form = inp.closest('form');
+      if(!form) return;
+      var sel = form.querySelector('select[name="ad_kind"]');
+      if(!sel) return;
+      var url = inp.value.trim(); var k = '';
+      if(/\.(mp4|webm|ogg|mov)(\?|$)/i.test(url)) k = 'video';
+      else if(/\.(jpe?g|png|gif|webp|svg|bmp)(\?|$)/i.test(url)) k = 'image';
+      if(k && (sel.value === 'html' || sel.value === '')) sel.value = k;
+    });
+  });
+  // Hamburger menu toggle via event delegation (CSP-safe: no inline handlers).
+  document.addEventListener('click', function(e){
+    var btn = e.target.closest('.hamburger');
+    if(btn){
+      var container = btn.closest('.topbar, .adminnav');
+      var nav = container && container.querySelector('nav, .adminnav-links');
+      if(nav){ nav.classList.toggle('open'); btn.setAttribute('aria-expanded', String(nav.classList.contains('open'))); }
+      return;
+    }
+    var link = e.target.closest('.topbar nav a, .adminnav-links a');
+    if(link){
+      var navEl = link.closest('nav, .adminnav-links');
+      if(navEl){ navEl.classList.remove('open'); }
+      var container2 = navEl && navEl.closest('.topbar, .adminnav');
+      var hb = (container2 && container2.querySelector('.hamburger')) || document.querySelector('.hamburger');
+      if(hb) hb.setAttribute('aria-expanded', 'false');
+    }
+  });
 })();

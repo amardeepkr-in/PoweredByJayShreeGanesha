@@ -29,22 +29,42 @@ try{
   $topRefs = $pdo->query("SELECT referer, COUNT(*) AS n FROM clicks_log WHERE referer IS NOT NULL AND referer <> '' GROUP BY referer ORDER BY n DESC LIMIT 10")->fetchAll(PDO::FETCH_ASSOC);
 } catch(Exception $e){}
 
-$tok = '';
+$totalClicks = 0; foreach($daily as $r) $totalClicks += (int)$r['n'];
+$totalLinks = count($topLinks);
+$daysActive = count($daily);
 ?>
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Analytics — <?= e(SITE_NAME) ?></title><link rel="stylesheet" href="../assets/css/style.css?v=<?= (int)(@filemtime(__DIR__.'/../assets/css/style.css') ?: 1) ?>"></head><body>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; media-src 'self' https:; connect-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; form-action 'self'">
+<title>Analytics: <?= e(SITE_NAME) ?></title><link rel="stylesheet" href="../assets/css/style.css?v=<?= (int)(@filemtime(__DIR__.'/../assets/css/style.css') ?: 1) ?>"></head><body>
 <div class="adminwrap">
-  <h1 style="font-size:2rem">Click Analytics <span class="gold">🪔</span></h1>
-  <div class="adminnav">
-    <button class="hamburger" type="button" aria-label="Toggle admin menu" aria-expanded="false" onclick="var n=document.querySelector('.adminnav-links');n.classList.toggle('open');this.setAttribute('aria-expanded',n.classList.contains('open')?'true':'false');">☰</button>
-    <div class="adminnav-links" onclick="if(event.target.tagName==='A'){var n=document.querySelector('.adminnav-links');n.classList.remove('open');var h=document.querySelector('.adminnav .hamburger');if(h)h.setAttribute('aria-expanded','false');}">
-      <a href="index.php">← Admin</a>
-      <a href="../index.php">Site</a>
+  <div class="admin-head">
+    <div>
+      <p class="kicker">Analytics</p>
+      <h1>Click analytics</h1>
+      <p class="small muted">Read-only. Data from clicks_log.</p>
+    </div>
+    <div class="adminnav">
+      <button class="hamburger" type="button" aria-label="Toggle admin menu" aria-expanded="false">☰</button>
+      <div class="adminnav-links">
+        <a class="btn small ghost" href="index.php">← Admin</a>
+        <a class="btn small ghost" href="../index.php">Site</a>
+      </div>
     </div>
   </div>
-  <p class="small muted">Read-only. Data from clicks_log.</p>
+  <div class="admingrid">
+    <div class="adminstat"><b><?= number_format($totalClicks) ?></b><span>clicks · last 30 days</span></div>
+    <div class="adminstat"><b><?= number_format($daysActive) ?></b><span>days with clicks</span></div>
+    <div class="adminstat"><b><?= number_format($totalLinks) ?></b><span>top links shown</span></div>
+    <div class="adminstat"><b><?= number_format(count($topRefs)) ?></b><span>referrers tracked</span></div>
+  </div>
 
-  <h2 style="margin-top:24px">Clicks per day (last 30 days)</h2>
+  <h2>Clicks per day <span class="small muted">(last 30 days)</span></h2>
+  <?php if($daily): $maxN = max(array_map(function($r){ return (int)$r['n']; }, $daily)); $asc = array_reverse($daily); ?>
+  <div class="chart" role="img" aria-label="Bar chart: clicks per day, highest <?= (int)$maxN ?>">
+  <?php foreach($asc as $r): ?><div class="bar" style="height:<?= max(4, (int)round(100 * (int)$r['n'] / max(1, $maxN))) ?>%" title="<?= e($r['day']) ?>: <?= (int)$r['n'] ?> clicks"><span><?= (int)$r['n'] ?></span></div><?php endforeach; ?>
+  </div>
+  <div class="chart-labels"><?php foreach($asc as $r): ?><i title="<?= e($r['day']) ?>"><?= e(substr($r['day'], 5)) ?></i><?php endforeach; ?></div>
+  <?php endif; ?>
   <div class="tablewrap"><table><thead><tr><th>Day (UTC)</th><th>Clicks</th></tr></thead><tbody>
   <?php if(!$daily): ?><tr><td colspan="2" class="muted">No clicks yet.</td></tr><?php endif; ?>
   <?php foreach($daily as $r): ?>
@@ -52,7 +72,7 @@ $tok = '';
   <?php endforeach; ?>
   </tbody></table></div>
 
-  <h2 style="margin-top:24px">Top links</h2>
+  <h2>Top links</h2>
   <div class="tablewrap"><table><thead><tr><th>Code</th><th>Clicks</th><th>Destination</th></tr></thead><tbody>
   <?php if(!$topLinks): ?><tr><td colspan="3" class="muted">No links yet.</td></tr><?php endif; ?>
   <?php foreach($topLinks as $r): ?>
@@ -60,11 +80,13 @@ $tok = '';
   <?php endforeach; ?>
   </tbody></table></div>
 
-  <h2 style="margin-top:24px">Top referrers</h2>
+  <h2>Top referrers</h2>
   <div class="tablewrap"><table><thead><tr><th>Referer</th><th>Clicks</th></tr></thead><tbody>
   <?php if(!$topRefs): ?><tr><td colspan="2" class="muted">No referrers logged.</td></tr><?php endif; ?>
   <?php foreach($topRefs as $r): ?>
     <tr><td class="small"><?= e(truncate_str($r['referer'], 120)) ?></td><td><?= (int)$r['n'] ?></td></tr>
   <?php endforeach; ?>
   </tbody></table></div>
-</div></body></html>
+</div>
+<script src="../assets/js/app.js?v=<?= (int)(@filemtime(__DIR__.'/../assets/js/app.js') ?: 1) ?>"></script>
+</body></html>
