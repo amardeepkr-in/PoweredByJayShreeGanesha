@@ -19,17 +19,20 @@
    vertex normals and a plain PBR material (white base color, metallic 0,
    roughness 0.9).
 
-Render all 12 models with the defaults:
+Build all 12 models with the defaults:
 
 ```bash
 python tools/images_to_3d.py --input . --out models
 ```
 
-Options: `--cols`, `--rows`, `--relief`, `--thickness`, `--gamma`, `--smooth`,
-`--texture-width`, `--model-id`, and `--only 1 2` to pick image numbers.
-Depth estimation runs on CPU (about 4 s per image). A partial run updates only
-the selected models in `index.json`. It needs `torch`, `transformers`,
-`trimesh`, `numpy`, `scipy` and `Pillow`.
+Options (default in brackets): `--input [.]`, `--out [models]`, `--cols [640]`,
+`--rows [360]`, `--relief [2.0]`, `--thickness [0.45]`, `--gamma [1.0]`,
+`--smooth [0.8]`, `--texture-width [2048]`, `--model-id
+[depth-anything/Depth-Anything-V2-Small-hf]`, and `--only 1 2` to pick image
+numbers. Depth estimation uses CUDA when available, else CPU (about 5 s per
+image on CPU). A partial run (`--only`) rebuilds the selected models and keeps
+the other `index.json` entries. It needs `torch`, `transformers`, `trimesh`,
+`numpy`, `scipy` and `Pillow`.
 
 ## Regenerate previews
 

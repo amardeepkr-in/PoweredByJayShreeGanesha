@@ -10,8 +10,6 @@ Pipeline per image:
 
 Output: <out>/ganesh-XX.glb + <out>/index.json
 """
-from __future__ import annotations
-
 import argparse
 import json
 import sys
@@ -117,8 +115,18 @@ def build_relief(image: Image.Image, depth: np.ndarray, args: argparse.Namespace
     back_faces = np.stack([np.full(n_loop, center_idx), b_i, b_j], axis=1)
 
     faces = np.concatenate([front_faces, wall_faces, back_faces])
+    texture = downscale_texture(image, args.texture_width)
+    texture.format = "JPEG"  # trimesh keeps JPEG textures as JPEG instead of PNG
     mesh = trimesh.Trimesh(vertices=vertices, faces=faces, process=False)
-    mesh.visual = trimesh.visual.TextureVisuals(uv=uv)
+    mesh.visual = trimesh.visual.TextureVisuals(
+        uv=uv,
+        material=PBRMaterial(
+            baseColorFactor=[1.0, 1.0, 1.0, 1.0],
+            metallicFactor=0.0,
+            roughnessFactor=0.9,
+            baseColorTexture=texture,
+        ),
+    )
     return mesh
 
 
@@ -134,20 +142,9 @@ def process_one(src: Path, dst: Path, args: argparse.Namespace, processor, model
     image = Image.open(src).convert("RGB")
     depth = estimate_depth(image, processor, model, device)
     mesh = build_relief(image, depth, args)
-
-    texture = downscale_texture(image, args.texture_width)
-    texture.format = "JPEG"  # trimesh keeps JPEG textures as JPEG instead of PNG
-    mesh.visual = trimesh.visual.TextureVisuals(
-        uv=mesh.visual.uv,
-        material=PBRMaterial(
-            baseColorFactor=[1.0, 1.0, 1.0, 1.0],
-            metallicFactor=0.0,
-            roughnessFactor=0.9,
-            baseColorTexture=texture,
-        ),
-    )
     mesh.export(dst, file_type="glb", include_normals=True)
 
+    texture = mesh.visual.material.baseColorTexture
     info = {
         "source": src.name,
         "model": dst.name,
