@@ -16,7 +16,7 @@ $names=[
   <div class="gallery3d">
   <?php for($i=1;$i<=12;$i++): $n=str_pad($i,2,'0',STR_PAD_LEFT); ?>
     <article class="gcard" id="form-<?= $i ?>">
-      <canvas class="glbcanvas" data-src="assets/models/ganesh-<?= $n ?>.glb" width="360" height="240" style="width:100%;height:240px;display:block;background:#1a1208" aria-label="<?= e($names[$i]) ?>"></canvas>
+      <canvas class="glbcanvas" data-src="assets/models/ganesh-<?= $n ?>.glb" data-fallback="assets/img/ganesh-<?= $n ?>-card.webp" width="360" height="240" style="width:100%;height:240px;display:block;background:#1a1208" aria-label="<?= e($names[$i]) ?>"></canvas>
       <div class="body"><span class="pill">Form <?= $i ?> / 12</span>
       <h3 style="margin:10px 0 6px"><?= htmlspecialchars($names[$i]) ?></h3>
       <p class="muted small">True 3D GLB model · Auto-rotating · <a href="assets/models/ganesh-<?= $n ?>.glb" target="_blank" rel="noopener">Download GLB ↗</a></p></div>

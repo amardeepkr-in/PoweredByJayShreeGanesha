@@ -5,11 +5,48 @@ import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
   var canvases = document.querySelectorAll('.glbcanvas');
   if (!canvases.length) return;
 
+  function showFallback(canvas, src) {
+    var img = document.createElement('img');
+    img.src = src;
+    img.alt = canvas.getAttribute('aria-label') || 'Ganesha form';
+    img.style.width = '100%';
+    img.style.height = '240px';
+    img.style.objectFit = 'cover';
+    img.style.display = 'block';
+    canvas.replaceWith(img);
+  }
+
+  function hasWebGL() {
+    try {
+      var c = document.createElement('canvas');
+      return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  if (!hasWebGL()) {
+    canvases.forEach(function (canvas) {
+      var fb = canvas.getAttribute('data-fallback');
+      if (fb) showFallback(canvas, fb);
+    });
+    console.warn('WebGL not available; showing fallback images.');
+    return;
+  }
+
   canvases.forEach(function (canvas) {
     var src = canvas.getAttribute('data-src');
+    var fallback = canvas.getAttribute('data-fallback');
     if (!src) return;
 
-    var renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+    var renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+    } catch (e) {
+      console.error('WebGL renderer failed', e);
+      if (fallback) showFallback(canvas, fallback);
+      return;
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     var scene = new THREE.Scene();
     var camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
@@ -44,6 +81,10 @@ import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
       root.position.sub(center.multiplyScalar(scale));
       root.position.y += 0.8;
       scene.add(root);
+      console.log('GLB loaded:', src);
+    }, undefined, function (err) {
+      console.error('GLB load failed:', src, err);
+      if (fallback) showFallback(canvas, fallback);
     });
 
     var t = 0;
