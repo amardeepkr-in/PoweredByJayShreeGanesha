@@ -28,7 +28,13 @@ if(!empty($_SESSION['admin'])){
         $link = substr(post_str('ad_link_url'),0,2000);
         $title = substr(post_str('ad_title'),0,200);
         $html = substr(post_str('ad_html'),0,20000);
-        if($kind === 'html'){
+        $badUrl = false;
+        if($kind !== 'html'){
+          if($media !== '' && !preg_match('#^https?://#i', $media)) $badUrl = true;
+          if($link !== '' && !preg_match('#^https?://#i', $link)) $badUrl = true;
+        }
+        if($badUrl){ $err='Media and click URLs must start with http:// or https://.'; }
+        elseif($kind === 'html'){
           if(trim($html)==='') { $err='Ad HTML cannot be empty.'; }
           else {
             $pdo->prepare("INSERT INTO ads(kind,media_url,link_url,title,html,sort_order,active) VALUES(?,?,?,?,?,?,1)")->execute([$kind,null,null,null,$html,(int)($pdo->query("SELECT COALESCE(MAX(sort_order),0)+1 FROM ads")->fetchColumn())]);
@@ -58,7 +64,13 @@ if(!empty($_SESSION['admin'])){
         $link = substr(post_str('ad_link_url'),0,2000);
         $title = substr(post_str('ad_title'),0,200);
         $html = substr(post_str('ad_html'),0,20000);
-        if($kind === 'html'){
+        $badUrl = false;
+        if($kind !== 'html'){
+          if($media !== '' && !preg_match('#^https?://#i', $media)) $badUrl = true;
+          if($link !== '' && !preg_match('#^https?://#i', $link)) $badUrl = true;
+        }
+        if($badUrl){ $err='Media and click URLs must start with http:// or https://.'; }
+        elseif($kind === 'html'){
           if(trim($html)==='') { $err='Ad HTML cannot be empty.'; }
           else { $pdo->prepare("UPDATE ads SET kind=?,media_url=NULL,link_url=NULL,title=NULL,html=? WHERE id=?")->execute([$kind,$html,$id]); $msg='Ad updated.'; }
         } else {

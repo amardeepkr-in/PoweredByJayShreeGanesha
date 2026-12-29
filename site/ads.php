@@ -7,7 +7,9 @@ try{ $ads = db()->query("SELECT id,kind,media_url,link_url,title,html FROM ads W
 function render_ad($a){
   $kind = $a['kind'] ?? 'html';
   $media = trim((string)($a['media_url'] ?? ''));
+  if($media !== '' && !preg_match('#^https?://#i', $media)) $media = '';
   $link = trim((string)($a['link_url'] ?? ''));
+  if($link !== '' && !preg_match('#^https?://#i', $link)) $link = '';
   $title = trim((string)($a['title'] ?? ''));
   if($kind === 'html'){
     echo $a['html'];
