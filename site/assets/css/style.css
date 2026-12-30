@@ -162,10 +162,13 @@ label:first-of-type{margin-top:0}
 /* Extra click targets listed under an ad. */
 .ad-links{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
 .ad-links .btn{text-decoration:none}
-/* Third-party ad pages embedded in place. The wrapper link makes the
-   whole slot clickable when the ad itself renders no clickable element. */
-.ad-frame-wrap{display:block;text-decoration:none}
+/* Third-party ad pages embedded in place. The click layer sits over the
+   frame (z-index 1) and is transparent, so every click on the slot opens
+   the ad destination in a new tab instead of being swallowed by the iframe. */
+.ad-frame-wrap{position:relative}
 .ad-frame{display:block;width:100%;height:520px;border:0;border-radius:12px;background:rgba(0,0,0,.35)}
+.ad-click-layer{position:absolute;inset:0;z-index:1;text-decoration:none}
+.ad-click-layer:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:12px}
 .ad-frame-link{margin:10px 0 0}
 .ad-frame-link a{color:var(--gold2);font-weight:700;text-decoration:none}
 .ad-frame-link a:hover{text-decoration:underline}

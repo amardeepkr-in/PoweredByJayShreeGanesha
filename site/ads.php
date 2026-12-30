@@ -6,20 +6,25 @@ include __DIR__.'/includes/header.php';
 $ads = [];
 try{ $ads = db()->query("SELECT id,kind,media_url,link_url,link_urls,title,html FROM ads WHERE active=1 ORDER BY sort_order ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC); }catch(Exception $e){}
 // Embed a third-party ad page directly in the slot, visible with no click.
-// The frame is clickable, and a click must leave this page for the ad's
-// destination: so allow-popups (new tab) and allow-top-navigation are
-// required, and the iframe is wrapped in a link to the ad URL as a fallback
-// for the many tracker pages that never render a clickable element. The
-// sandbox blocks allow-same-origin, so a frame cannot read the parent page.
-// allow-forms lets the networks auto-submit their hidden redirect form.
+// The frame is rendered UNDER a transparent click layer (the <a>), so a
+// click anywhere on the slot always opens the ad's destination in a new
+// tab. A link wrapping the iframe never receives clicks (the iframe
+// swallows every pointer event), and these networks' tracker pages render
+// no clickable element of their own, so the overlay is what makes the
+// slot open at all. The frame keeps loading eagerly and can still redirect
+// inside itself when not clicked: allow-forms is required for their
+// auto-submitted hidden redirect form, and allow-top-navigation lets the
+// ad page navigate the parent when it wants to. The sandbox blocks
+// allow-same-origin, so a frame cannot read the parent page.
 function ad_embed($url, $title, $targets){
   $safeMedia = htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
   $safeTitle = htmlspecialchars($title !== '' ? $title : 'Advertisement', ENT_QUOTES, 'UTF-8');
   $primary = $targets[0] ?? $url;
-  echo '<a class="ad-frame-wrap" href="'.htmlspecialchars($primary, ENT_QUOTES, 'UTF-8').'" target="_blank" rel="noopener sponsored" aria-label="Open ad: '.$safeTitle.'">';
+  echo '<div class="ad-frame-wrap">';
   echo '<iframe class="ad-frame" src="'.$safeMedia.'" title="'.$safeTitle.'" loading="eager" '
-    . 'referrerpolicy="no-referrer-when-downgrade" sandbox="allow-scripts allow-forms allow-popups allow-top-navigation"></iframe>';
-  echo '</a>';
+    . 'referrerpolicy="no-referrer-when-downgrade" sandbox="allow-scripts allow-forms allow-top-navigation"></iframe>';
+  echo '<a class="ad-click-layer" href="'.htmlspecialchars($primary, ENT_QUOTES, 'UTF-8').'" target="_blank" rel="noopener sponsored" aria-label="Open ad: '.$safeTitle.'"></a>';
+  echo '</div>';
   if(count($targets) > 1){
     echo '<div class="ad-links">';
     foreach(array_slice($targets, 1) as $extra){
