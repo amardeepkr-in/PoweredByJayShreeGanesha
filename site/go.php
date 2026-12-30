@@ -1,5 +1,10 @@
 <?php
 require_once __DIR__.'/config.php'; require_once __DIR__.'/includes/db.php'; maybe_force_https();
+// Pretty /CODE rewrites are enforced here too, because .htaccess cannot read the DB setting.
+// When pretty_links is OFF, a /CODE path must not resolve even if Apache rewrote it.
+$uriPath = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH) ?? '');
+$isPrettyPath = !preg_match('#(^|/)go\.php$#', $uriPath);
+if($isPrettyPath && !pretty_base()){ http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); echo 'Pretty links are disabled.'; exit; }
 // Strict shape check: never silently strip characters (CODE!! must not become CODE).
 $code = is_string($_GET['c'] ?? null) ? $_GET['c'] : '';
 if(!preg_match('/^[A-Za-z0-9\-_]{1,30}$/', $code)){ http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); echo 'Link not found.'; exit; }

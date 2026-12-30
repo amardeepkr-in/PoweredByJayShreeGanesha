@@ -11,7 +11,8 @@ RewriteEngine On
 RewriteRule ^data/ - [F,L]
 RewriteRule ^includes/ - [F,L]
 RewriteRule ^config\.php$ - [F,L]
-# Pretty short links: /CODE -> go.php?c=CODE (only when pretty_links=1 in Admin)
+# Pretty short links: /CODE -> go.php?c=CODE.
+# The rewrite cannot read the DB setting; go.php rejects /CODE with 404 when pretty_links is OFF.
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_URI} !\.(php|css|js|webp|png|jpg|jpeg|gif|ico|svg|html|txt|xml)$ [NC]
