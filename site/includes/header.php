@@ -1,4 +1,9 @@
-<?php require_once __DIR__.'/../config.php'; require_once __DIR__.'/../includes/db.php'; maybe_force_https();
+<?php if(basename($_SERVER['SCRIPT_FILENAME'] ?? '') === basename(__FILE__)){ http_response_code(403); exit; }
+require_once __DIR__.'/../config.php'; require_once __DIR__.'/../includes/db.php'; maybe_force_https();
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: SAMEORIGIN');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+$_csrfTok = csrf_token();
 // Per-page canonical (index.php collapses to /). Pages may set $pageCanonical.
 $script = basename($_SERVER['SCRIPT_NAME'] ?? 'index.php');
 $canonPath = $pageCanonical ?? ($script === 'index.php' ? '/' : '/'.$script);
@@ -30,7 +35,7 @@ $vCss = @filemtime(__DIR__.'/../assets/css/style.css') ?: 1;
 <meta name="twitter:card" content="summary_large_image">
 <meta property="og:locale" content="en_US">
 <link rel="canonical" href="<?= e($canonical) ?>">
-<meta name="csrf-token" content="<?= e(csrf_token()) ?>">
+<meta name="csrf-token" content="<?= e($_csrfTok) ?>">
 <?php if($script === 'index.php'): ?><link rel="preload" as="image" imagesrcset="assets/img/ganesh-01-card.webp 800w, assets/img/ganesh-01-full.webp 1600w" imagesizes="100vw" fetchpriority="high"><?php endif; ?>
 <?php
 // Structured data (JSON-LD). Pages may override $jsonLd; default is WebSite.

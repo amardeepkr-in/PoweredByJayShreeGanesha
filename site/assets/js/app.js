@@ -16,12 +16,19 @@
     var hero = document.querySelector('.hero');
     var bg = document.querySelector('.hero-bg img');
     if(hero && bg){
+      var heroRaf = 0, heroX = 0, heroY = 0;
       hero.addEventListener('pointermove', function(e){
         if(e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
-        var x = (e.clientX/window.innerWidth - .5)*18;
-        var y = (e.clientY/window.innerHeight - .5)*12;
-        bg.style.transform = 'scale(1.08) translate('+(-x)+'px,'+(-y)+'px)';
+        heroX = (e.clientX/window.innerWidth - .5)*18;
+        heroY = (e.clientY/window.innerHeight - .5)*12;
+        if(!heroRaf){
+          heroRaf = requestAnimationFrame(function(){
+            heroRaf = 0;
+            bg.style.transform = 'scale(1.08) translate('+(-heroX)+'px,'+(-heroY)+'px)';
+          });
+        }
       });
+      hero.addEventListener('pointerleave', function(){ bg.style.transform = ''; });
     }
   }
 
@@ -63,14 +70,17 @@
     [['WhatsApp','https://wa.me/?text=' + encodeURIComponent(text)],
      ['X','https://twitter.com/intent/tweet?text=' + encodeURIComponent(text)],
      ['Telegram','https://t.me/share/url?url=' + encodeURIComponent(short) + '&text=' + encodeURIComponent('Blessed short link')]].forEach(function(s){
-      var a = document.createElement('a'); a.className='share-btn'; a.href=s[1]; a.target='_blank'; a.rel='noopener'; a.textContent=s[0]; row.appendChild(a);
+      var a = document.createElement('a'); a.className='share-btn'; a.href=s[1]; a.target='_blank'; a.rel='noopener';
+      a.appendChild(document.createTextNode(s[0]));
+      var sr = document.createElement('span'); sr.className='sr-only'; sr.textContent=' (opens in new tab)'; a.appendChild(sr);
+      row.appendChild(a);
     });
     return row;
   }
 
   // Local history (this browser only): last 5 links created here.
   function historyKey(){ return 'pbjsg_history_v1'; }
-  function loadHistory(){ try{ var v=JSON.parse(localStorage.getItem(historyKey()) || '[]'); return Array.isArray(v) ? v.filter(function(x){ return x && typeof x.short==='string' && typeof x.url==='string'; }) : []; }catch(e){ return []; } }
+  function loadHistory(){ try{ var v=JSON.parse(localStorage.getItem(historyKey()) || '[]'); return Array.isArray(v) ? v.filter(function(x){ return x && typeof x.short==='string' && /^https?:\/\//i.test(x.short) && typeof x.url==='string'; }) : []; }catch(e){ return []; } }
   function saveHistory(list){ try{ localStorage.setItem(historyKey(), JSON.stringify(Array.isArray(list) ? list.slice(0,5) : [])); }catch(e){} }
   function renderHistory(){
     var box = document.getElementById('recentLinks'); if(!box) return;
@@ -113,8 +123,16 @@
       var csrfVal = csrfMeta ? csrfMeta.getAttribute('content') : '';
       var hdrs = {'Content-Type':'application/x-www-form-urlencoded'};
       if(csrfVal) hdrs['X-CSRF-Token'] = csrfVal;
-      fetch(apiUrl, {method:'POST', headers:hdrs, body:new URLSearchParams({url:url, alias:alias})})
-        .then(function(r){ return r.json(); })
+      fetch(apiUrl, {method:'POST', credentials:'same-origin', headers:hdrs, body:new URLSearchParams({url:url, alias:alias})})
+        .then(function(r){
+          return r.text().then(function(txt){
+            try{ return JSON.parse(txt); }
+            catch(e){
+              if(r.status === 403) return {ok:false, error:'Security token expired. Reload the page and try again.'};
+              return {ok:false, error:'Server error (' + r.status + '). Please try again.'};
+            }
+          });
+        })
         .then(function(j){
           box.textContent='';
           var wrap = document.createElement('div'); wrap.className = j.ok ? 'result' : 'err';
@@ -226,9 +244,9 @@
       var sel = form.querySelector('select[name="ad_kind"]');
       if(!sel) return;
       var url = inp.value.trim(); var k = '';
-      if(/\.(mp4|webm|ogg|mov)(\?|$)/i.test(url)) k = 'video';
-      else if(/\.(jpe?g|png|gif|webp|svg|bmp)(\?|$)/i.test(url)) k = 'image';
-      if(k && (sel.value === 'html' || sel.value === '')) sel.value = k;
+      if(/\.(mp4|webm|ogg|ogv|mov|m4v|mkv)(\?|$)/i.test(url)) k = 'video';
+      else if(/\.(jpe?g|png|gif|webp|avif|svg|bmp|ico)(\?|$)/i.test(url)) k = 'image';
+      if(k && (sel.value === 'auto' || sel.value === 'html' || sel.value === 'image' || sel.value === 'video' || sel.value === '')) sel.value = k;
     });
   });
   // Hamburger menu toggle via event delegation (CSP-safe: no inline handlers).

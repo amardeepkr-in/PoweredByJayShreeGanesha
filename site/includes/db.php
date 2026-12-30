@@ -1,4 +1,5 @@
 <?php
+if(basename($_SERVER['SCRIPT_FILENAME'] ?? '') === basename(__FILE__)){ http_response_code(403); exit; }
 function db(){
   static $pdo = null;
   if($pdo) return $pdo;
@@ -6,50 +7,53 @@ function db(){
   if(!is_dir($dir)) mkdir($dir, 0775, true);
   $pdo = new PDO('sqlite:'.DB_PATH);
   $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-  $pdo->exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;");
-  $pdo->exec("CREATE TABLE IF NOT EXISTS links(
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    code TEXT UNIQUE NOT NULL COLLATE NOCASE,
-    long_url TEXT NOT NULL,
-    clicks INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    expires_at TEXT,
-    ip TEXT,
-    referer TEXT
-  )");
-  $pdo->exec("CREATE TABLE IF NOT EXISTS clicks_log(
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    code TEXT NOT NULL,
-    ip TEXT, referer TEXT, ua TEXT,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  )");
-  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_clicks_code ON clicks_log(code)");
-  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_clicks_created ON clicks_log(created_at)");
-  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_links_created ON links(created_at)");
-  $pdo->exec("CREATE TABLE IF NOT EXISTS ads(
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    html TEXT NOT NULL,
-    sort_order INTEGER NOT NULL DEFAULT 0,
-    active INTEGER NOT NULL DEFAULT 1,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  )");
-  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_ads_active ON ads(active, sort_order)");
-  // Backfill columns for structured media ads (keeps raw HTML support).
-  $cols = array_column($pdo->query("PRAGMA table_info(ads)")->fetchAll(PDO::FETCH_ASSOC), 'name');
-  if(!in_array('kind', $cols, true)) $pdo->exec("ALTER TABLE ads ADD COLUMN kind TEXT NOT NULL DEFAULT 'html'");
-  if(!in_array('media_url', $cols, true)) $pdo->exec("ALTER TABLE ads ADD COLUMN media_url TEXT");
-  if(!in_array('link_url', $cols, true)) $pdo->exec("ALTER TABLE ads ADD COLUMN link_url TEXT");
-  if(!in_array('title', $cols, true)) $pdo->exec("ALTER TABLE ads ADD COLUMN title TEXT");
-  // Multiple click targets per ad (JSON array of URLs). link_url stays as the
-  // primary/first target so legacy single-link ads keep working untouched.
-  if(!in_array('link_urls', $cols, true)) $pdo->exec("ALTER TABLE ads ADD COLUMN link_urls TEXT");
-  // Normalize legacy banner/poster kinds into image.
-  try{ $pdo->exec("UPDATE ads SET kind='image' WHERE kind IN ('banner','poster')"); }catch(Exception $e){}
-  
-  $pdo->exec("CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT)");
-  $pdo->exec("CREATE TABLE IF NOT EXISTS rate_hits(ip TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0)");
-  $pdo->exec("CREATE TABLE IF NOT EXISTS login_attempts(ip TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0)");
-  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_clicks_referer ON clicks_log(referer)");
+  $pdo->exec("PRAGMA busy_timeout=5000; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;");
+  if((int)$pdo->query("PRAGMA user_version")->fetchColumn() < 2){
+    $pdo->exec("PRAGMA journal_mode=WAL;");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS links(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT UNIQUE NOT NULL COLLATE NOCASE,
+      long_url TEXT NOT NULL,
+      clicks INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      expires_at TEXT,
+      ip TEXT,
+      referer TEXT
+    )");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS clicks_log(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT NOT NULL,
+      ip TEXT, referer TEXT, ua TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_clicks_code ON clicks_log(code)");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_clicks_created ON clicks_log(created_at)");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_links_created ON links(created_at)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ads(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      html TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_ads_active ON ads(active, sort_order)");
+    // Backfill columns for structured media ads (keeps raw HTML support).
+    $cols = array_column($pdo->query("PRAGMA table_info(ads)")->fetchAll(PDO::FETCH_ASSOC), 'name');
+    if(!in_array('kind', $cols, true)) $pdo->exec("ALTER TABLE ads ADD COLUMN kind TEXT NOT NULL DEFAULT 'html'");
+    if(!in_array('media_url', $cols, true)) $pdo->exec("ALTER TABLE ads ADD COLUMN media_url TEXT");
+    if(!in_array('link_url', $cols, true)) $pdo->exec("ALTER TABLE ads ADD COLUMN link_url TEXT");
+    if(!in_array('title', $cols, true)) $pdo->exec("ALTER TABLE ads ADD COLUMN title TEXT");
+    // Multiple click targets per ad (JSON array of URLs). link_url stays as the
+    // primary/first target so legacy single-link ads keep working untouched.
+    if(!in_array('link_urls', $cols, true)) $pdo->exec("ALTER TABLE ads ADD COLUMN link_urls TEXT");
+    // Normalize legacy banner/poster kinds into image.
+    try{ $pdo->exec("UPDATE ads SET kind='image' WHERE kind IN ('banner','poster')"); }catch(Exception $e){}
+    $pdo->exec("CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS rate_hits(ip TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS login_attempts(ip TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0)");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_clicks_referer ON clicks_log(referer)");
+    $pdo->exec("PRAGMA user_version = 2");
+  }
   return $pdo;
 }
 function setting($k,$d=''){
@@ -132,7 +136,8 @@ function detect_ad_kind($url){
   if(preg_match('#\.(mp4|webm|ogg|ogv|mov|m4v|mkv)(\?|$)#i', $path)) return 'video';
   if(preg_match('#\.(jpe?g|png|gif|webp|avif|svg|bmp|ico)(\?|$)#i', $path)) return 'image';
   // Extension-less media endpoints (CDNs, signed URLs, proxy wrappers).
-  if(preg_match('#(media|video|image|banner|poster|ad|ads)[^/]*\.(mp4|webm|ogg|mov|jpe?g|png|gif|webp|svg)#i', $url)) return 'video';
+  if(preg_match('#(media|video|image|banner|poster|ad|ads)[^/]*\.(mp4|webm|ogg|ogv|mov|m4v|mkv)\b#i', $url)) return 'video';
+  if(preg_match('#(media|video|image|banner|poster|ad|ads)[^/]*\.(jpe?g|png|gif|webp|avif|svg|bmp|ico)\b#i', $url)) return 'image';
   return '';
 }
 
@@ -208,6 +213,7 @@ function validate_long_url($raw){
   // Single URL pipeline for api.php + result.php. Returns [url, ''] or ['', error].
   $url = trim((string)$raw);
   if($url === '') return ['', 'Please paste a URL first.'];
+  if(preg_match('/[\x00-\x1F\x7F]/', $url)) return ['', 'URL contains invalid control characters.'];
   if(strlen($url) > MAX_URL_LEN) return ['', 'URL too long (max '.MAX_URL_LEN.' chars).'];
   // Normalize scheme casing (HTTPS://EXAMPLE.COM is valid)
   if(preg_match('#^([a-zA-Z][a-zA-Z0-9+.-]*)://#', $url, $m)){
@@ -217,20 +223,27 @@ function validate_long_url($raw){
   $scheme = strtolower($parts['scheme'] ?? '');
   if(!in_array($scheme, ['http','https'], true)) return ['', 'Only http/https URLs allowed (add https://).'];
   if(empty($parts['host'])) return ['', 'Please enter a valid URL with a domain (with https://).'];
+  if(!empty($parts['user']) || !empty($parts['pass'])) return ['', 'URLs with embedded username/password are not allowed.'];
   // Accept IDN/unicode hosts by punycoding when intl is available; otherwise reject cleanly.
   $host = strtolower($parts['host']);
   if(preg_match('/[^\x00-\x7F]/', $host)){
     if(function_exists('idn_to_ascii')){ $a = idn_to_ascii($host, IDNA_DEFAULT, INTL_IDNA_VARIANT_UTS46); if($a) $host = $a; }
   }
-  // Shortening our own host would create a redirect loop.
+  // Shortening our own host (canonical or active request host) would create a redirect loop.
   $own = effective_host();
-  if($own !== '' && strcasecmp($host, $own) === 0) return ['', 'That is already one of our short links — shortening it would loop.'];
-  // Rebuild URL with normalized host (keep path/query as-is)
-  $auth = '';
-  if(!empty($parts['user'])){ $auth .= $parts['user'] . (!empty($parts['pass']) ? ':'.$parts['pass'] : '') . '@'; }
+  $reqHost = strtolower(preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')));
+  if(($own !== '' && strcasecmp($host, $own) === 0) || ($reqHost !== '' && strcasecmp($host, $reqHost) === 0)){
+    return ['', 'That is already one of our short links — shortening it would loop.'];
+  }
+  // Rebuild URL with normalized host and percent-encoded non-ASCII path/query/fragment bytes
   $port = !empty($parts['port']) ? ':'.$parts['port'] : '';
-  $pathq = ($parts['path'] ?? '/') . (!empty($parts['query']) ? '?'.$parts['query'] : '') . (!empty($parts['fragment']) ? '#'.$parts['fragment'] : '');
-  $url = $scheme.'://'.$auth.$host.$port.$pathq;
+  $encodeUtf8 = function($s){
+    return preg_replace_callback('/[^\x20-\x7E]/', function($m){ return rawurlencode($m[0]); }, (string)$s);
+  };
+  $pathq = $encodeUtf8($parts['path'] ?? '/')
+    . (isset($parts['query']) && $parts['query'] !== '' ? '?'.$encodeUtf8($parts['query']) : '')
+    . (isset($parts['fragment']) && $parts['fragment'] !== '' ? '#'.$encodeUtf8($parts['fragment']) : '');
+  $url = $scheme.'://'.$host.$port.$pathq;
   if(!filter_var($url, FILTER_VALIDATE_URL)) return ['', 'Please enter a valid URL (with https://).'];
   return [$url, ''];
 }
@@ -243,7 +256,7 @@ function create_link($rawUrl, $alias){
   $codeExists = function($c) use ($pdo){ $s=$pdo->prepare("SELECT 1 FROM links WHERE code=? COLLATE NOCASE LIMIT 1"); $s->execute([$c]); return (bool)$s->fetch(); };
   if($alias !== ''){
     if(!preg_match('/^[A-Za-z0-9\-_]{3,30}$/', $alias)) return ['ok' => false, 'error' => 'Alias: 3–30 chars, letters/numbers/-/_ only.', 'status' => 400];
-    $reserved = ['admin','api','index','shorten','gallery','about','ads','login','assets','includes','go','install','data','result'];
+    $reserved = ['admin','api','index','shorten','gallery','about','ads','login','assets','includes','go','install','data','result','robots','sitemap','favicon'];
     if(in_array(strtolower($alias), $reserved, true)) return ['ok' => false, 'error' => 'That alias is reserved.', 'status' => 409];
     if($codeExists($alias)) return ['ok' => false, 'error' => 'Alias already taken. Try another.', 'status' => 409];
     $code = $alias;

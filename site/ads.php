@@ -23,7 +23,7 @@ function ad_embed($url, $title, $targets){
   echo '<div class="ad-frame-wrap">';
   echo '<iframe class="ad-frame" src="'.$safeMedia.'" title="'.$safeTitle.'" loading="eager" '
     . 'referrerpolicy="no-referrer-when-downgrade" sandbox="allow-scripts allow-forms allow-top-navigation"></iframe>';
-  echo '<a class="ad-click-layer" href="'.htmlspecialchars($primary, ENT_QUOTES, 'UTF-8').'" target="_blank" rel="noopener sponsored" aria-label="Open ad: '.$safeTitle.'"></a>';
+  echo '<a class="ad-click-layer" href="'.htmlspecialchars($primary, ENT_QUOTES, 'UTF-8').'" target="_blank" rel="noopener sponsored"><span class="sr-only">Open ad: '.$safeTitle.' (opens in new tab)</span></a>';
   echo '</div>';
   if(count($targets) > 1){
     echo '<div class="ad-links">';
@@ -65,7 +65,7 @@ function render_ad($a){
     // content is visible with no click needed. Richer HTML (images, scripts,
     // several links) is rendered as-is. Wrap in the primary target only
     // when the HTML has no links of its own; nesting anchors is invalid.
-    if(preg_match('#^\s*<a\s[^>]*href\s*=\s*["\'](https?://[^"\']+)["\'][^>]*>[^<]*</a>\s*$#i', $html, $m)){
+    if(preg_match('#^\s*<a\s[^>]*href\s*=\s*["\'](https?://[^"\']+)["\'][^>]*>(?:(?!<a\b).)*?</a>\s*$#is', $html, $m)){
       ad_embed($m[1], $title, $targets);
       return;
     }

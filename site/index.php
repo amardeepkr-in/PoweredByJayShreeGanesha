@@ -27,11 +27,11 @@ try{ $r = db()->query("SELECT COUNT(*) AS n, COALESCE(SUM(clicks),0) AS c FROM l
         <label for="longUrl">Paste your long URL</label>
         <div class="inputrow">
           <input type="url" id="longUrl" name="url" required placeholder="https://example.com/very-long-link…" autocomplete="off" autocapitalize="off" spellcheck="false">
-          <label class="skip" for="alias">Custom alias (optional)</label><input type="text" id="alias" name="alias" class="alias-input" placeholder="Alias… e.g. my-link" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" pattern="[A-Za-z0-9_-]{3,30}" title="3–30 letters, numbers, - or _">
+          <label class="skip" for="alias">Custom alias (optional)</label><input type="text" id="alias" name="alias" class="alias-input" placeholder="Alias… e.g. my-link" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" pattern="[A-Za-z0-9_\-]{3,30}" title="3–30 letters, numbers, - or _">
           <button class="btn" type="submit">Shorten</button>
         </div>
         <div class="preview" id="aliasPreview" aria-live="polite"></div>
-        <p class="small muted">Free forever · No account needed · Optional custom alias like <code>/ganesh-blessing</code></p>
+        <p class="small muted">Free forever · No account needed · Optional custom alias like <code><?= pretty_base() ? '/ganesh-blessing' : '/go.php?c=ganesh-blessing' ?></code></p>
       </form>
       <div id="shortResult" aria-live="polite"></div>
       <div class="recent" id="recentLinks" hidden></div>
@@ -49,7 +49,7 @@ try{ $r = db()->query("SELECT COUNT(*) AS n, COALESCE(SUM(clicks),0) AS c FROM l
 
 <section><div class="wrap">
   <p class="kicker">How it works</p><h2>Three steps, in order</h2>
-  <div class="grid">
+  <div class="grid grid-3">
     <div class="glass tilt step"><span class="num">1</span><h3>Paste the long URL</h3><p class="muted">Product page, video, document, anything. The server checks the URL before it saves.</p></div>
     <div class="glass tilt step"><span class="num">2</span><h3>Pick a code</h3><p class="muted">Choose a custom alias or accept an auto-generated code. The preview updates as you type.</p></div>
     <div class="glass tilt step"><span class="num">3</span><h3>Copy and share</h3><p class="muted">Copy the short link, or share it on WhatsApp, X, or Telegram. Every click is counted.</p></div>
@@ -59,10 +59,10 @@ try{ $r = db()->query("SELECT COUNT(*) AS n, COALESCE(SUM(clicks),0) AS c FROM l
 <section><div class="wrap">
   <p class="kicker">3D Darshan</p><h2>Twelve forms, alive in 3D</h2>
   <p class="muted">Forms 2 to 7, as still artwork. The full gallery renders all twelve as draggable 3D models.</p>
-  <div class="grid">
+  <div class="grid grid-3">
     <?php for($i=2;$i<=7;$i++): ?>
     <a class="glass tile tilt" href="gallery.php#form-<?= $i ?>">
-      <div class="thumb"><img src="assets/img/ganesh-<?= str_pad($i,2,'0',STR_PAD_LEFT) ?>-card.webp" width="800" height="450" alt="Ganesha form <?= $i ?>" loading="lazy" decoding="async"></div>
+      <div class="thumb"><img src="assets/img/ganesh-<?= str_pad($i,2,'0',STR_PAD_LEFT) ?>-card.webp" width="800" height="450" alt="Ganesha form <?= $i ?>" decoding="async" fetchpriority="low"></div>
       <div class="cap">Form <?= $i ?> · Darshan →</div>
     </a>
     <?php endfor; ?>

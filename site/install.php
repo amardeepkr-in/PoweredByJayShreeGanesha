@@ -1,6 +1,6 @@
 <?php
 // One-time setup. LOCKED once a real admin hash exists in DB. Delete this file after use.
-require_once __DIR__.'/config.php'; require_once __DIR__.'/includes/db.php';
+require_once __DIR__.'/config.php'; require_once __DIR__.'/includes/db.php'; maybe_force_https();
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
 header('Referrer-Policy: no-referrer');
@@ -19,11 +19,13 @@ if($locked){
   } else {
     $pass = post_str('pass'); $pass2 = post_str('pass2');
     if(strlen($pass) < 10) $err='Password must be at least 10 characters.';
+    elseif(strlen($pass) > 256) $err='Password must be 256 characters or fewer.';
     elseif($pass !== $pass2) $err='Passwords do not match. Type the same password twice.';
-    else { set_setting('admin_pass_hash', password_hash($pass, PASSWORD_DEFAULT)); $msg='Admin password saved. Now DELETE install.php from the server, then log in at admin/.'; $locked = true; }
+    else { set_setting('admin_pass_hash', password_hash($pass, PASSWORD_DEFAULT)); session_regenerate_id(true); $_SESSION['csrf'] = bin2hex(random_bytes(32)); $msg='Admin password saved. Now DELETE install.php from the server, then log in at admin/.'; $locked = true; }
   }
 }
 ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; form-action 'self'">
 <meta name="theme-color" content="#160B28"><meta name="color-scheme" content="dark"><meta name="robots" content="noindex">
 <title>Install: PoweredByJayShreeGanesha</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">

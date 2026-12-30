@@ -2,11 +2,18 @@ import * as THREE from '../vendor/three/build/three.module.js';
 import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
 
 (function () {
-  var canvases = document.querySelectorAll('.glbcanvas');
+  var canvases = Array.prototype.slice.call(document.querySelectorAll('.glbcanvas'));
   if (!canvases.length) return;
   var motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var reduceMotion = motionQuery.matches;
 
   function showFallback(canvas, src) {
+    if (!canvas || !canvas.parentNode) return;
+    if (canvas.parentNode.querySelector('.stage-poster')) {
+      canvas.remove();
+      return;
+    }
+    if (!src) return;
     var img = document.createElement('img');
     img.src = src;
     img.width = 360;
@@ -20,22 +27,171 @@ import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
     canvas.replaceWith(img);
   }
 
-  function hasWebGL() {
-    try {
-      var c = document.createElement('canvas');
-      return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
-    } catch (e) {
-      return false;
+  function showAllFallbacks() {
+    canvases.forEach(function (canvas) {
+      showFallback(canvas, canvas.getAttribute('data-fallback'));
+    });
+  }
+
+  var glCanvas = document.createElement('canvas');
+  var renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: glCanvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+  } catch (e) {
+    console.error('WebGL renderer failed', e);
+    showAllFallbacks();
+    return;
+  }
+
+  var loader = new GLTFLoader();
+  var views = [];
+  var rafId = null;
+  var prevTs = 0;
+  var loadQueue = [];
+  var activeLoads = 0;
+  var MAX_CONCURRENT_LOADS = 3;
+
+  function pumpLoads() {
+    while (activeLoads < MAX_CONCURRENT_LOADS && loadQueue.length) {
+      // Prioritize cards currently visible in viewport
+      var idx = 0;
+      for (var k = 0; k < loadQueue.length; k++) {
+        if (loadQueue[k].view.visible) { idx = k; break; }
+      }
+      var job = loadQueue.splice(idx, 1)[0];
+      activeLoads++;
+      (function (j) {
+        loader.load(j.src, function (gltf) {
+          activeLoads--;
+          pumpLoads();
+          var root = gltf.scene;
+          var box = new THREE.Box3().setFromObject(root);
+          var sizev = box.getSize(new THREE.Vector3());
+          var center = box.getCenter(new THREE.Vector3());
+          var maxDim = Math.max(sizev.x, sizev.y, sizev.z) || 1;
+          var scale = 2.0 / maxDim;
+          root.scale.setScalar(scale);
+          root.position.sub(center.multiplyScalar(scale));
+          j.view.scene.add(root);
+          j.view.root = root;
+          j.view.dirty = true;
+          kick();
+        }, undefined, function (err) {
+          activeLoads--;
+          pumpLoads();
+          console.error('GLB load failed:', j.src, err);
+          if (j.fallback) showFallback(j.view.canvas, j.fallback);
+        });
+      })(job);
     }
   }
 
-  if (!hasWebGL()) {
-    canvases.forEach(function (canvas) {
-      var fb = canvas.getAttribute('data-fallback');
-      if (fb) showFallback(canvas, fb);
+  glCanvas.addEventListener('webglcontextlost', function (e) {
+    e.preventDefault();
+    if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+    views.forEach(function (v) {
+      if (v.fallback) showFallback(v.canvas, v.fallback);
     });
-    return;
+  });
+
+  function updateCameraDist(view) {
+    var w = view.w, h = view.h;
+    if (w < 2 || h < 2) return;
+    var aspect = w / h;
+    view.camera.aspect = aspect;
+    // Frame 2.0-wide x 1.125-tall centered relief cleanly (~84% width) across desktop and mobile aspects
+    var halfFovRad = THREE.MathUtils.degToRad(view.camera.fov * 0.5);
+    var distH = 0.72 / Math.tan(halfFovRad);
+    var distW = (1.18 / Math.max(0.5, aspect)) / Math.tan(halfFovRad);
+    view.camera.position.set(0, 0.16, Math.max(distH, distW));
+    view.camera.lookAt(0, 0, 0);
+    view.camera.updateProjectionMatrix();
   }
+
+  function wantsLoop() {
+    if (document.hidden) return false;
+    return views.some(function (v) {
+      return v.visible && v.root && (!reduceMotion || v.dragging || v.dirty);
+    });
+  }
+
+  function renderView(v, dpr) {
+    var pw = Math.max(1, Math.round(v.w * dpr));
+    var ph = Math.max(1, Math.round(v.h * dpr));
+    if (glCanvas.width !== pw || glCanvas.height !== ph) {
+      renderer.setSize(pw, ph, false);
+    }
+    if (v.canvas.width !== pw || v.canvas.height !== ph) {
+      v.canvas.width = pw;
+      v.canvas.height = ph;
+    }
+    v.root.rotation.y = v.t * 0.55 + v.userRot;
+    v.root.rotation.x = v.pitch;
+    renderer.render(v.scene, v.camera);
+    v.ctx.clearRect(0, 0, pw, ph);
+    v.ctx.drawImage(glCanvas, 0, 0, pw, ph, 0, 0, pw, ph);
+    if (!v.ready) {
+      v.ready = true;
+      if (v.canvas.parentNode) v.canvas.parentNode.classList.add('gl-ready');
+    }
+    v.dirty = false;
+  }
+
+  function tick(now) {
+    rafId = null;
+    if (document.hidden) return;
+    var dt = prevTs ? Math.min(0.1, (now - prevTs) / 1000) : 0.016;
+    prevTs = now;
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+
+    for (var i = 0; i < views.length; i++) {
+      var v = views[i];
+      if (!v.visible || !v.root || v.w < 2 || v.h < 2) continue;
+      if (!v.dragging && !reduceMotion) {
+        v.t += dt;
+        v.dirty = true;
+      } else if (v.dragging) {
+        v.dirty = true;
+      }
+      if (v.dirty) renderView(v, dpr);
+    }
+
+    if (wantsLoop()) {
+      rafId = requestAnimationFrame(tick);
+    } else {
+      prevTs = 0;
+    }
+  }
+
+  function kick() {
+    if (rafId === null && wantsLoop()) {
+      prevTs = 0;
+      rafId = requestAnimationFrame(tick);
+    }
+  }
+
+  var ro = 'ResizeObserver' in window ? new ResizeObserver(function (entries) {
+    entries.forEach(function (entry) {
+      var v = entry.target._pbView;
+      if (!v) return;
+      v.w = entry.contentRect.width;
+      v.h = entry.contentRect.height;
+      updateCameraDist(v);
+      v.dirty = true;
+    });
+    kick();
+  }) : null;
+
+  var visObserver = 'IntersectionObserver' in window ? new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      var v = entry.target._pbView;
+      if (!v) return;
+      v.visible = !!entry.isIntersecting;
+      if (v.visible) v.dirty = true;
+    });
+    kick();
+  }, { threshold: 0 }) : null;
 
   function initView(canvas) {
     if (canvas.dataset.loaded) return;
@@ -44,136 +200,127 @@ import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
     var fallback = canvas.getAttribute('data-fallback');
     if (!src) return;
 
-    var renderer;
-    try {
-      renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
-    } catch (e) {
-      console.error('WebGL renderer failed', e);
+    var ctx = canvas.getContext('2d');
+    if (!ctx) {
       if (fallback) showFallback(canvas, fallback);
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+
     var scene = new THREE.Scene();
-    var camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-    camera.position.set(0, 1.2, 3.2);
-    camera.lookAt(0, 0.8, 0);
-
-    var hemi = new THREE.HemisphereLight(0xffe8b0, 0x2a1a08, 0.9);
-    scene.add(hemi);
-    var dir = new THREE.DirectionalLight(0xffd27a, 1.1);
-    dir.position.set(2, 3, 2);
+    scene.add(new THREE.HemisphereLight(0xfff8eb, 0x26143b, 1.35));
+    var dir = new THREE.DirectionalLight(0xfff2d6, 1.25);
+    dir.position.set(1.5, 2.2, 4.0);
     scene.add(dir);
+    var rim = new THREE.DirectionalLight(0xd9b8ff, 0.35);
+    rim.position.set(-2.0, 1.0, -2.0);
+    scene.add(rim);
 
-    function size() {
-      var w = canvas.clientWidth;
-      var h = canvas.clientHeight;
-      if (w < 2 || h < 2) return;
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-    }
-    size();
-    window.addEventListener('resize', size);
-    if ('ResizeObserver' in window) {
-      new ResizeObserver(size).observe(canvas);
-    }
+    var camera = new THREE.PerspectiveCamera(36, 1.5, 0.1, 50);
+    var view = {
+      canvas: canvas, ctx: ctx, fallback: fallback,
+      scene: scene, camera: camera, root: null,
+      w: canvas.clientWidth || 360, h: canvas.clientHeight || 240,
+      t: 0, userRot: 0, pitch: 0, dragging: false, lastX: 0, lastY: 0,
+      visible: true, dirty: true, ready: false
+    };
+    canvas._pbView = view;
+    updateCameraDist(view);
+    views.push(view);
 
-    var root = null;
-    var loader = new GLTFLoader();
-    loader.load(src, function (gltf) {
-      root = gltf.scene;
-      var box = new THREE.Box3().setFromObject(root);
-      var sizev = box.getSize(new THREE.Vector3());
-      var center = box.getCenter(new THREE.Vector3());
-      var scale = 1.6 / Math.max(sizev.x, sizev.y, sizev.z);
-      root.scale.setScalar(scale);
-      root.position.sub(center.multiplyScalar(scale));
-      root.position.y += 0.8;
-      scene.add(root);
-      start();
-    }, undefined, function (err) {
-      console.error('GLB load failed:', src, err);
-      if (fallback) showFallback(canvas, fallback);
-    });
+    if (ro) ro.observe(canvas);
+    if (visObserver) visObserver.observe(canvas);
 
-    var t = 0;
-    var userRot = 0; // drag/keyboard offset, added on top of the auto-rotation
-    var dragging = false;
-    var lastX = 0;
-    var running = true;
-    var rafId = null;
-    var reduceMotion = motionQuery.matches;
-    function wantsLoop() {
-      return running && !document.hidden && (!reduceMotion || dragging);
-    }
-    function frame() {
-      rafId = null;
-      if (!running || document.hidden) return;
-      if (!dragging && !reduceMotion) t += 0.01;
-      if (root) root.rotation.y = t * 0.6 + userRot;
-      renderer.render(scene, camera);
-      if (wantsLoop()) rafId = requestAnimationFrame(frame);
-    }
-    function start() {
-      if (rafId === null && running && !document.hidden) rafId = requestAnimationFrame(frame);
-    }
-    function stop() { if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; } }
+    loadQueue.push({ src: src, fallback: fallback, view: view });
+    pumpLoads();
 
-    // Drag to rotate: pointer-captured, works with mouse, pen and touch.
     canvas.addEventListener('pointerdown', function (e) {
-      dragging = true; lastX = e.clientX;
+      view.dragging = true;
+      view.lastX = e.clientX;
+      view.lastY = e.clientY;
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
       try { canvas.focus({ preventScroll: true }); } catch (err) {}
-      start();
+      kick();
     });
     canvas.addEventListener('pointermove', function (e) {
-      if (!dragging) return;
-      userRot += (e.clientX - lastX) * 0.012;
-      lastX = e.clientX;
-      start();
+      if (!view.dragging) return;
+      view.userRot += (e.clientX - view.lastX) * 0.012;
+      view.pitch = Math.max(-0.38, Math.min(0.38, view.pitch + (e.clientY - view.lastY) * 0.008));
+      view.lastX = e.clientX;
+      view.lastY = e.clientY;
+      view.dirty = true;
+      kick();
     });
-    function endDrag() { dragging = false; start(); }
+    function endDrag() { view.dragging = false; view.dirty = true; kick(); }
     canvas.addEventListener('pointerup', endDrag);
     canvas.addEventListener('pointercancel', endDrag);
-    canvas.addEventListener('pointerleave', function () { if (dragging) endDrag(); });
-    // Keyboard rotation: arrow keys turn the model, Home resets the view.
+    canvas.addEventListener('pointerleave', function () { if (view.dragging) endDrag(); });
     canvas.addEventListener('keydown', function (e) {
-      if (e.key === 'ArrowLeft') { userRot -= 0.18; e.preventDefault(); start(); }
-      else if (e.key === 'ArrowRight') { userRot += 0.18; e.preventDefault(); start(); }
-      else if (e.key === 'Home') { userRot = 0; t = 0; e.preventDefault(); start(); }
+      if (e.key === 'ArrowLeft') { view.userRot -= 0.18; e.preventDefault(); view.dirty = true; kick(); }
+      else if (e.key === 'ArrowRight') { view.userRot += 0.18; e.preventDefault(); view.dirty = true; kick(); }
+      else if (e.key === 'ArrowUp') { view.pitch = Math.max(-0.38, view.pitch - 0.12); e.preventDefault(); view.dirty = true; kick(); }
+      else if (e.key === 'ArrowDown') { view.pitch = Math.min(0.38, view.pitch + 0.12); e.preventDefault(); view.dirty = true; kick(); }
+      else if (e.key === 'Home') { view.userRot = 0; view.pitch = 0; view.t = 0; e.preventDefault(); view.dirty = true; kick(); }
     });
-    if (motionQuery.addEventListener) {
-      motionQuery.addEventListener('change', function (e) { reduceMotion = e.matches; start(); });
-    } else if (motionQuery.addListener) {
-      motionQuery.addListener(function (e) { reduceMotion = e.matches; start(); });
-    }
-    start();
+  }
 
-    // Stop rendering when canvas leaves viewport or tab is hidden to save GPU/CPU.
-    if ('IntersectionObserver' in window) {
-      new IntersectionObserver(function (en) {
-        var next = !!en[0].isIntersecting;
-        if (next === running) return;
-        running = next;
-        if (running) start(); else stop();
-      }, { threshold: 0 }).observe(canvas);
+  function onMotionChange(e) { reduceMotion = e.matches; views.forEach(function (v) { v.dirty = true; }); kick(); }
+  if (motionQuery.addEventListener) motionQuery.addEventListener('change', onMotionChange);
+  else if (motionQuery.addListener) motionQuery.addListener(onMotionChange);
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    } else if (!document.hidden) {
+      views.forEach(function (v) { v.dirty = true; });
+      kick();
     }
-    document.addEventListener('visibilitychange', function () {
-      if (document.hidden) stop(); else start();
+  });
+
+  if (!ro) {
+    window.addEventListener('resize', function () {
+      views.forEach(function (v) {
+        v.w = v.canvas.clientWidth;
+        v.h = v.canvas.clientHeight;
+        updateCameraDist(v);
+        v.dirty = true;
+      });
+      kick();
     });
   }
 
   if ('IntersectionObserver' in window) {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        if (e.isIntersecting) {
-          initView(e.target);
-          io.unobserve(e.target);
+    var loadObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          initView(entry.target);
+          loadObserver.unobserve(entry.target);
         }
       });
     }, { rootMargin: '200px' });
-    canvases.forEach(function (c) { io.observe(c); });
+    canvases.forEach(function (c) { loadObserver.observe(c); });
   } else {
     canvases.forEach(initView);
   }
+
+  window.addEventListener('pagehide', function () {
+    if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+    if (ro) ro.disconnect();
+    if (visObserver) visObserver.disconnect();
+    if (loadObserver) loadObserver.disconnect();
+    views.forEach(function (v) {
+      if (!v.root) return;
+      v.root.traverse(function (obj) {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          var mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach(function (m) {
+            if (m.map) m.map.dispose();
+            m.dispose();
+          });
+        }
+      });
+    });
+    renderer.dispose();
+  });
 })();
