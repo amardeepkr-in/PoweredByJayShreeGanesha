@@ -109,25 +109,14 @@ function render_ad($a){
 }
 ?>
 <section class="pagehead"><div class="wrap">
-  <p class="kicker">Advertise</p>
-  <h1>Blessed <span class="gold">ad slots</span></h1>
-  <p class="lede">Video, image, and HTML ads on a fast, mobile-first site. The page detects the format from the URL you paste, and each ad keeps every click link the admin adds.</p>
-  <div class="grid" style="margin-top:26px">
-    <div class="glass feature"><h3>Video and image</h3><p class="muted">MP4, WebM, JPG, PNG, WebP. Served straight from your URL, format detected automatically.</p></div>
-    <div class="glass feature"><h3>Raw HTML</h3><p class="muted">Banner, script, or widget. Admin only, and escaped when edited.</p></div>
-    <div class="glass feature"><h3>Many links</h3><p class="muted">One ad can carry multiple click targets. The first wraps the ad, the rest show underneath.</p></div>
-  </div>
   <?php if(!$ads): ?>
     <div class="empty-state">
-      
       <p>No ads configured yet. Add some in <a href="admin/">Admin → Ads</a> and they will appear here in order.</p>
     </div>
   <?php else: ?>
-    <p class="small muted" style="margin-top:28px"><?= count($ads) ?> ad<?= count($ads) === 1 ? '' : 's' ?> live, in display order:</p>
     <?php foreach($ads as $a): ?>
       <div class="adslot"><?php render_ad($a); ?></div>
     <?php endforeach; ?>
   <?php endif; ?>
-  <p class="btn-row"><a class="btn" href="shorten.php">Shorten a link →</a> <a class="btn ghost" href="gallery.php">View the darshan →</a></p>
 </div></section>
 <?php include __DIR__.'/includes/footer.php'; ?>
