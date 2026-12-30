@@ -5,6 +5,26 @@ $pageDesc='Ad slots on Powered by Jay Shree Ganesha: video, image and HTML ads f
 include __DIR__.'/includes/header.php';
 $ads = [];
 try{ $ads = db()->query("SELECT id,kind,media_url,link_url,link_urls,title,html FROM ads WHERE active=1 ORDER BY sort_order ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC); }catch(Exception $e){}
+// Embed a third-party ad page directly in the slot, visible with no click.
+// allow-forms is required: these networks redirect by auto-submitting a
+// hidden form, and without it the frame stalls on a 1x1 tracking pixel.
+// allow-same-origin is deliberately omitted: a sandboxed frame cannot
+// navigate the parent page, but it may still open popups via allow-popups.
+function ad_embed($url, $title, $targets){
+  $safeMedia = htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
+  $safeTitle = htmlspecialchars($title !== '' ? $title : 'Advertisement', ENT_QUOTES, 'UTF-8');
+  echo '<iframe class="ad-frame" src="'.$safeMedia.'" title="'.$safeTitle.'" loading="eager" '
+    . 'referrerpolicy="no-referrer-when-downgrade" sandbox="allow-scripts allow-popups allow-forms"></iframe>';
+  echo '<p class="ad-frame-link"><a href="'.$safeMedia.'" target="_blank" rel="noopener sponsored">'.$safeTitle.' ↗</a></p>';
+  if(count($targets) > 1){
+    echo '<div class="ad-links">';
+    foreach(array_slice($targets, 1) as $extra){
+      echo '<a class="btn small ghost" href="'.htmlspecialchars($extra, ENT_QUOTES, 'UTF-8').'" target="_blank" rel="noopener sponsored">Open link ↗</a>';
+    }
+    echo '</div>';
+  }
+}
+
 function render_ad($a){
   $kind = trim((string)($a['kind'] ?? 'html'));
   $media = safe_http_url($a['media_url'] ?? '');
@@ -26,27 +46,20 @@ function render_ad($a){
   // appears in the slot, with the title as a fallback link underneath.
   if($kind === 'html' && trim($html) !== '' && preg_match('#^\s*https?://\S+\s*$#i', $html)){
     $htmlUrl = trim($html);
-    $safeMedia = htmlspecialchars($htmlUrl, ENT_QUOTES, 'UTF-8');
-    $safeTitle = htmlspecialchars($title !== '' ? $title : 'Advertisement', ENT_QUOTES, 'UTF-8');
-    echo '<iframe class="ad-frame" src="'.$safeMedia.'" title="'.$safeTitle.'" loading="lazy" '
-      . 'referrerpolicy="no-referrer-when-downgrade" sandbox="allow-scripts allow-popups allow-same-origin" '
-      . 'onload="this.classList.add(\'loaded\')" onerror="this.style.display=\'none\'"></iframe>';
-    echo '<p class="ad-frame-link"><a href="'.htmlspecialchars($htmlUrl, ENT_QUOTES, 'UTF-8').'" target="_blank" rel="noopener sponsored">'.$safeTitle.'</a></p>';
-    if(count($targets) > 1){
-      echo '<div class="ad-links">';
-      foreach(array_slice($targets, 1) as $extra){
-        echo '<a class="btn small ghost" href="'.htmlspecialchars($extra, ENT_QUOTES, 'UTF-8').'" target="_blank" rel="noopener sponsored">Open link ↗</a>';
-      }
-      echo '</div>';
-    }
+    ad_embed($htmlUrl, $title, $targets);
     return;
   }
 
   if($kind === 'html'){
-    // Raw admin HTML is trusted and rendered as-is, as before. If it has no
-    // links of its own, wrap it in the primary target when one was set.
-    // Wrap in the primary target only when the HTML has no links of its own;
-    // nesting anchors is invalid, so HTML with hrefs renders as-is.
+    // Single-link HTML (e.g. one <a href> pasted by the admin) is an ad
+    // page, not a clickable title: embed the target directly so the ad
+    // content is visible with no click needed. Richer HTML (images, scripts,
+    // several links) is rendered as-is. Wrap in the primary target only
+    // when the HTML has no links of its own; nesting anchors is invalid.
+    if(preg_match('#^\s*<a\s[^>]*href\s*=\s*["\'](https?://[^"\']+)["\'][^>]*>[^<]*</a>\s*$#i', $html, $m)){
+      ad_embed($m[1], $title, $targets);
+      return;
+    }
     if($html !== '' && $primary !== '' && !preg_match('#href\s*=#i', $html)){
       echo '<a href="'.htmlspecialchars($primary, ENT_QUOTES, 'UTF-8').'" target="_blank" rel="noopener sponsored">'.$html.'</a>';
     } else {
@@ -59,24 +72,12 @@ function render_ad($a){
   // file. Show it inline in a frame so visitors see the ad itself, instead
   // of a broken <img>/<video> or a bare link.
   if($media !== '' && $detected === '' && $kind === 'embed'){
-    $safeMedia = htmlspecialchars($media, ENT_QUOTES, 'UTF-8');
-    $safeTitle = htmlspecialchars($title !== '' ? $title : 'Advertisement', ENT_QUOTES, 'UTF-8');
-    echo '<iframe class="ad-frame" src="'.$safeMedia.'" title="'.$safeTitle.'" loading="lazy" '
-      . 'referrerpolicy="no-referrer-when-downgrade" sandbox="allow-scripts allow-popups allow-same-origin" '
-      . 'onload="this.classList.add(\'loaded\')" onerror="this.style.display=\'none\'"></iframe>';
-    if($primary !== ''){
-      echo '<p class="ad-frame-link"><a href="'.htmlspecialchars($primary, ENT_QUOTES, 'UTF-8').'" target="_blank" rel="noopener sponsored">'.$safeTitle.'</a></p>';
-    }
-    if(count($targets) > 1){
-      echo '<div class="ad-links">';
-      foreach(array_slice($targets, 1) as $extra){
-        echo '<a class="btn small ghost" href="'.htmlspecialchars($extra, ENT_QUOTES, 'UTF-8').'" target="_blank" rel="noopener sponsored">Open link ↗</a>';
-      }
-      echo '</div>';
-    }
+    ad_embed($media, $title, $targets);
     return;
   }
   if($media === ''){
+    // No media URL but a click target was set: embed the target directly.
+    if($primary !== ''){ ad_embed($primary, $title, $targets); return; }
     echo '<p class="muted">Ad media missing.</p>';
     return;
   }

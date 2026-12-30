@@ -163,7 +163,7 @@ label:first-of-type{margin-top:0}
 .ad-links{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
 .ad-links .btn{text-decoration:none}
 /* Third-party ad pages embedded in place. */
-.ad-frame{width:100%;min-height:180px;border:0;border-radius:12px;background:rgba(0,0,0,.35)}
+.ad-frame{width:100%;height:520px;border:0;border-radius:12px;background:rgba(0,0,0,.35)}
 .ad-frame-link{margin:10px 0 0}
 .ad-frame-link a{color:var(--gold2);font-weight:700;text-decoration:none}
 .ad-frame-link a:hover{text-decoration:underline}
