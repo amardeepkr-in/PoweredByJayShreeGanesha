@@ -6,16 +6,20 @@ include __DIR__.'/includes/header.php';
 $ads = [];
 try{ $ads = db()->query("SELECT id,kind,media_url,link_url,link_urls,title,html FROM ads WHERE active=1 ORDER BY sort_order ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC); }catch(Exception $e){}
 // Embed a third-party ad page directly in the slot, visible with no click.
-// allow-forms is required: these networks redirect by auto-submitting a
-// hidden form, and without it the frame stalls on a 1x1 tracking pixel.
-// allow-same-origin is deliberately omitted: a sandboxed frame cannot
-// navigate the parent page, but it may still open popups via allow-popups.
+// The frame is clickable, and a click must leave this page for the ad's
+// destination: so allow-popups (new tab) and allow-top-navigation are
+// required, and the iframe is wrapped in a link to the ad URL as a fallback
+// for the many tracker pages that never render a clickable element. The
+// sandbox blocks allow-same-origin, so a frame cannot read the parent page.
+// allow-forms lets the networks auto-submit their hidden redirect form.
 function ad_embed($url, $title, $targets){
   $safeMedia = htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
   $safeTitle = htmlspecialchars($title !== '' ? $title : 'Advertisement', ENT_QUOTES, 'UTF-8');
+  $primary = $targets[0] ?? $url;
+  echo '<a class="ad-frame-wrap" href="'.htmlspecialchars($primary, ENT_QUOTES, 'UTF-8').'" target="_blank" rel="noopener sponsored" aria-label="Open ad: '.$safeTitle.'">';
   echo '<iframe class="ad-frame" src="'.$safeMedia.'" title="'.$safeTitle.'" loading="eager" '
-    . 'referrerpolicy="no-referrer-when-downgrade" sandbox="allow-scripts allow-popups allow-forms"></iframe>';
-  echo '<p class="ad-frame-link"><a href="'.$safeMedia.'" target="_blank" rel="noopener sponsored">'.$safeTitle.' ↗</a></p>';
+    . 'referrerpolicy="no-referrer-when-downgrade" sandbox="allow-scripts allow-forms allow-popups allow-top-navigation"></iframe>';
+  echo '</a>';
   if(count($targets) > 1){
     echo '<div class="ad-links">';
     foreach(array_slice($targets, 1) as $extra){
