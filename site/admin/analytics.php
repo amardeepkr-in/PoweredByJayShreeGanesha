@@ -15,7 +15,7 @@ $pdo = db();
 // Clicks per day (last 30 days)
 $daily = [];
 try{
-  $daily = $pdo->query("SELECT substr(created_at,1,10) AS day, COUNT(*) AS n FROM clicks_log GROUP BY day ORDER BY day DESC LIMIT 30")->fetchAll(PDO::FETCH_ASSOC);
+  $daily = $pdo->query("SELECT substr(created_at,1,10) AS day, COUNT(*) AS n FROM clicks_log WHERE created_at >= date('now', '-29 days') GROUP BY day ORDER BY day DESC LIMIT 30")->fetchAll(PDO::FETCH_ASSOC);
 } catch(Exception $e){}
 
 // Top links by click count
@@ -31,7 +31,7 @@ try{
 } catch(Exception $e){}
 
 $totalClicks = 0; foreach($daily as $r) $totalClicks += (int)$r['n'];
-$totalLinks = count($topLinks);
+$totalLinks = 0; try{ $totalLinks = (int)$pdo->query("SELECT COUNT(*) FROM links")->fetchColumn(); }catch(Exception $e){}
 $daysActive = count($daily);
 ?>
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -56,16 +56,18 @@ $daysActive = count($daily);
   <div class="admingrid">
     <div class="adminstat"><b><?= number_format($totalClicks) ?></b><span>clicks · last 30 days</span></div>
     <div class="adminstat"><b><?= number_format($daysActive) ?></b><span>days with clicks</span></div>
-    <div class="adminstat"><b><?= number_format($totalLinks) ?></b><span>top links shown</span></div>
+    <div class="adminstat"><b><?= number_format($totalLinks) ?></b><span>total links</span></div>
     <div class="adminstat"><b><?= number_format(count($topRefs)) ?></b><span>referrers tracked</span></div>
   </div>
 
   <h2>Clicks per day <span class="small muted">(last 30 days)</span></h2>
   <?php if($daily): $maxN = max(array_map(function($r){ return (int)$r['n']; }, $daily)); $asc = array_reverse($daily); ?>
-  <div class="chart" role="img" aria-label="Bar chart: clicks per day, highest <?= (int)$maxN ?>">
-  <?php foreach($asc as $r): ?><div class="bar" style="height:<?= max(4, (int)round(100 * (int)$r['n'] / max(1, $maxN))) ?>%" title="<?= e($r['day']) ?>: <?= (int)$r['n'] ?> clicks"><span><?= (int)$r['n'] ?></span></div><?php endforeach; ?>
+  <div class="chart-scroll">
+    <div class="chart" role="img" aria-label="Bar chart: clicks per day, highest <?= (int)$maxN ?>">
+    <?php foreach($asc as $r): ?><div class="bar" style="height:<?= max(4, (int)round(100 * (int)$r['n'] / max(1, $maxN))) ?>%" title="<?= e($r['day']) ?>: <?= (int)$r['n'] ?> clicks"><span><?= (int)$r['n'] ?></span></div><?php endforeach; ?>
+    </div>
+    <div class="chart-labels"><?php foreach($asc as $r): ?><i title="<?= e($r['day']) ?>"><?= e(substr($r['day'], 5)) ?></i><?php endforeach; ?></div>
   </div>
-  <div class="chart-labels"><?php foreach($asc as $r): ?><i title="<?= e($r['day']) ?>"><?= e(substr($r['day'], 5)) ?></i><?php endforeach; ?></div>
   <?php endif; ?>
   <div class="tablewrap"><table><thead><tr><th scope="col">Day (UTC)</th><th scope="col">Clicks</th></tr></thead><tbody>
   <?php if(!$daily): ?><tr><td colspan="2" class="muted">No clicks yet.</td></tr><?php endif; ?>
@@ -78,7 +80,7 @@ $daysActive = count($daily);
   <div class="tablewrap"><table><thead><tr><th scope="col">Code</th><th scope="col">Clicks</th><th scope="col">Destination</th></tr></thead><tbody>
   <?php if(!$topLinks): ?><tr><td colspan="3" class="muted">No links yet.</td></tr><?php endif; ?>
   <?php foreach($topLinks as $r): ?>
-    <tr><td><a href="../go.php?c=<?= urlencode($r['code']) ?>" target="_blank" rel="noopener">/<?= e($r['code']) ?></a></td><td class="num"><?= (int)$r['clicks'] ?></td><td class="small"><?= e(truncate_str($r['long_url'], 90)) ?></td></tr>
+    <tr><td><a href="../go.php?c=<?= urlencode($r['code']) ?>" target="_blank" rel="noopener"><?= pretty_base() ? '/'.e($r['code']) : e($r['code']) ?></a></td><td class="num"><?= (int)$r['clicks'] ?></td><td class="small"><?= e(truncate_str($r['long_url'], 90)) ?></td></tr>
   <?php endforeach; ?>
   </tbody></table></div>
 

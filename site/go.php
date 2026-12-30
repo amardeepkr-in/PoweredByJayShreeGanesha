@@ -14,17 +14,19 @@ if(!$row){ http_response_code(404); header('Content-Type: text/plain; charset=ut
 // expires_at is stored UTC (gmdate), so compare in UTC regardless of server timezone.
 if($row['expires_at'] && strtotime($row['expires_at'].' UTC') < time()){ http_response_code(410); header('Content-Type: text/plain; charset=utf-8'); echo 'This link has expired.'; exit; }
 try{
-  $pdo->prepare("UPDATE links SET clicks=clicks+1 WHERE code=?")->execute([$row['code']]);
+  $pdo->beginTransaction();
+  $pdo->prepare("UPDATE links SET clicks=clicks+1 WHERE id=?")->execute([$row['id']]);
   $pdo->prepare("INSERT INTO clicks_log(code,ip,referer,ua) VALUES(?,?,?,?)")
       ->execute([$row['code'], client_ip(), substr((string)($_SERVER['HTTP_REFERER'] ?? ''), 0, 500), substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 240)]);
+  $pdo->commit();
   if(random_int(1, 100) === 1) prune_caches();
-}catch(Exception $e){ /* counting must never break the redirect */ }
+}catch(Exception $e){ if($pdo->inTransaction()) $pdo->rollBack(); /* counting must never break the redirect */ }
 header('Cache-Control: no-store, no-cache, must-revalidate');
 header('X-Robots-Tag: noindex');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
 $dest = str_replace(["\r","\n"], '', (string)$row['long_url']);
-// Validate redirect target is http/https to prevent open redirect from tampered DB.
-if(!preg_match('#^https?://#i', $dest)){ http_response_code(400); header('Content-Type: text/plain; charset=utf-8'); echo 'Invalid redirect target.'; exit; }
+// Validate redirect target is http/https without control bytes to prevent open redirect / header abuse.
+if(preg_match('/[\x00-\x1F\x7F]/', $dest) || !preg_match('#^https?://#i', $dest)){ http_response_code(400); header('Content-Type: text/plain; charset=utf-8'); echo 'Invalid redirect target.'; exit; }
 header('Location: '.$dest, true, 302);
 exit;

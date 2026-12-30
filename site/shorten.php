@@ -13,7 +13,7 @@ include __DIR__.'/includes/header.php';
       <label for="longUrl">Long URL</label>
       <div class="inputrow">
         <input type="url" id="longUrl" name="url" required placeholder="https://example.com/very-long-link…" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <label class="skip" for="alias">Custom alias (optional)</label><input type="text" id="alias" name="alias" class="alias-input" placeholder="Alias… e.g. my-link" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" pattern="[A-Za-z0-9_-]{3,30}" title="3–30 letters, numbers, - or _">
+        <label class="skip" for="alias">Custom alias (optional)</label><input type="text" id="alias" name="alias" class="alias-input" placeholder="Alias… e.g. my-link" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" pattern="[A-Za-z0-9_\-]{3,30}" title="3–30 letters, numbers, - or _">
         <button class="btn" type="submit">Shorten</button>
       </div>
       <div class="preview" id="aliasPreview" aria-live="polite"></div>
