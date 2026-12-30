@@ -25,11 +25,28 @@
     }
   }
 
-  function copyText(t, btn){
-    function done(){ if(btn){ var o=btn.textContent; btn.textContent='Copied ✓'; setTimeout(function(){btn.textContent=o;},1600); } }
-    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(done, done); }
-    else { var ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); try{document.execCommand('copy');}catch(e){} ta.remove(); done(); }
+  function announce(msg){
+    var el = document.getElementById('pbLive');
+    if(!el){ el=document.createElement('div'); el.id='pbLive'; el.className='sr-only'; el.setAttribute('role','status'); el.setAttribute('aria-live','polite'); document.body.appendChild(el); }
+    el.textContent = msg;
   }
+  function copyText(t, btn){
+    function done(){ if(btn){ var o=btn.textContent; btn.textContent='Copied ✓'; setTimeout(function(){btn.textContent=o;},1600); } announce('Copied to clipboard'); }
+    function fail(){ announce('Copy failed. Select the link and copy it manually.'); }
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(done, fail); }
+    else {
+      var ta=document.createElement('textarea'); ta.value=t; ta.setAttribute('readonly',''); ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.select(); var ok=false; try{ ok=document.execCommand('copy'); }catch(e){}
+      ta.remove(); if(ok) done(); else fail();
+    }
+  }
+  // Ad media that fails to load (dead/protected URL) swaps to the titled fallback card.
+  document.addEventListener('error', function(e){
+    var el = e.target;
+    if(!el || !el.closest) return;
+    var card = el.closest('.ad-creative');
+    if(card){ card.classList.add('media-failed'); var fb=card.querySelector('.ad-fallback'); if(fb) fb.hidden=false; if(el.parentNode) el.remove(); }
+  }, true);
   document.querySelectorAll('[data-copy]').forEach(function(btn){
     btn.addEventListener('click', function(){ copyText(btn.getAttribute('data-copy'), btn); });
   });
@@ -53,15 +70,15 @@
 
   // Local history (this browser only): last 5 links created here.
   function historyKey(){ return 'pbjsg_history_v1'; }
-  function loadHistory(){ try{ return JSON.parse(localStorage.getItem(historyKey()) || '[]'); }catch(e){ return []; } }
-  function saveHistory(list){ try{ localStorage.setItem(historyKey(), JSON.stringify(list.slice(0,5))); }catch(e){} }
+  function loadHistory(){ try{ var v=JSON.parse(localStorage.getItem(historyKey()) || '[]'); return Array.isArray(v) ? v.filter(function(x){ return x && typeof x.short==='string' && typeof x.url==='string'; }) : []; }catch(e){ return []; } }
+  function saveHistory(list){ try{ localStorage.setItem(historyKey(), JSON.stringify(Array.isArray(list) ? list.slice(0,5) : [])); }catch(e){} }
   function renderHistory(){
     var box = document.getElementById('recentLinks'); if(!box) return;
     var list = loadHistory();
     if(!list.length){ box.hidden = true; box.innerHTML=''; return; }
     box.hidden = false;
     box.innerHTML = '';
-    var h = document.createElement('h3'); h.textContent = 'Your recent links'; box.appendChild(h);
+    var h = document.createElement('h2'); h.textContent = 'Your recent links'; box.appendChild(h);
     list.forEach(function(item){
       var d = document.createElement('div'); d.className = 'recent-item';
       var c = document.createElement('code'); c.textContent = item.short; d.appendChild(c);
@@ -109,13 +126,13 @@
             btn.addEventListener('click', function(){ copyText(j.short, btn); });
             wrap.appendChild(btn);
             var a = document.createElement('a'); a.href=j.short; a.target='_blank'; a.rel='noopener'; a.textContent=' Open ↗'; wrap.appendChild(a);
-            box.appendChild(shareRow(j.short, j.url));
             var hist = loadHistory().filter(function(x){ return x.short !== j.short; });
             hist.unshift({short: j.short, url: j.url}); saveHistory(hist); renderHistory();
           } else {
             wrap.textContent = j.error || 'We could not shorten that link. Check the URL and try again.';
           }
           box.appendChild(wrap);
+          if(j.ok) box.appendChild(shareRow(j.short, j.url));
         })
         .catch(function(){ box.textContent=''; var d=document.createElement('div'); d.className='err'; d.textContent='Network error. Please try again.'; box.appendChild(d); })
         .finally(function(){ if(submitBtn){ submitBtn.disabled = false; submitBtn.textContent = btnLabel; } });
@@ -129,26 +146,44 @@
     var count = document.getElementById('gCount');
     var empty = document.getElementById('gEmpty');
     var range = 'all';
+    function syncUrl(){
+      var params = new URLSearchParams(location.search);
+      var qv = search ? search.value.trim() : '';
+      if(qv) params.set('q', qv); else params.delete('q');
+      if(range && range !== 'all') params.set('range', range); else params.delete('range');
+      var qs = params.toString();
+      if(history.replaceState) history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+    }
     function apply(){
-      var q = (search.value || '').trim().toLowerCase();
+      var q = (search && search.value || '').trim().toLowerCase();
       var shown = 0;
       cards.forEach(function(card){
         var num = parseInt(card.dataset.num, 10);
         var inRange = range === 'all' || (num >= parseInt(range.split('-')[0], 10) && num <= parseInt(range.split('-')[1], 10));
-        var matches = !q || card.dataset.name.toLowerCase().indexOf(q) !== -1 || ('form ' + num).indexOf(q) !== -1;
+        var name = (card.dataset.name || '').toLowerCase();
+        var matches = !q || name.indexOf(q) !== -1 || ('form ' + num).indexOf(q) !== -1;
         var show = inRange && matches;
         card.style.display = show ? '' : 'none';
         if(show) shown++;
       });
-      count.textContent = shown + ' of 12 shown';
+      count.textContent = shown + ' of ' + cards.length + ' shown';
       empty.hidden = shown !== 0;
     }
-    if(search) search.addEventListener('input', apply);
-    document.querySelectorAll('[data-filter]').forEach(function(btn){
+    // Restore filter state from the URL so deep links and reloads keep it.
+    var params = new URLSearchParams(location.search);
+    var initQ = params.get('q') || '';
+    var initRange = params.get('range') || 'all';
+    if(search && initQ) search.value = initQ;
+    var filterBtns = Array.prototype.slice.call(document.querySelectorAll('[data-filter]'));
+    if(!filterBtns.some(function(b){ return b.dataset.filter === initRange; })) initRange = 'all';
+    range = initRange;
+    filterBtns.forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.filter === range ? 'true' : 'false'); });
+    if(search) search.addEventListener('input', function(){ apply(); syncUrl(); });
+    filterBtns.forEach(function(btn){
       btn.addEventListener('click', function(){
         range = btn.dataset.filter;
-        document.querySelectorAll('[data-filter]').forEach(function(b){ b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
-        apply();
+        filterBtns.forEach(function(b){ b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+        apply(); syncUrl();
       });
     });
     apply();
@@ -157,15 +192,21 @@
   document.querySelectorAll('#alias').forEach(function(aliasEl){
     var preview = document.getElementById('aliasPreview');
     if(!preview) return;
+    var form = aliasEl.closest('form');
+    var pretty = !!(form && form.dataset.pretty === '1');
+    var canon = document.querySelector('meta[property="og:url"]');
+    var base = location.origin;
+    if(canon && canon.content){ try{ base = new URL('.', canon.content).href.replace(/\/$/, ''); }catch(e){} }
     aliasEl.addEventListener('input', function(){
       var v = aliasEl.value.trim();
       if(!v){ preview.innerHTML=''; return; }
       var ok = /^[A-Za-z0-9\-_]{3,30}$/.test(v);
-      var host = document.querySelector('meta[name="csrf-token"]') ? location.origin : '';
       var link = document.createElement('span'); link.className='muted small';
       if(ok){
         link.appendChild(document.createTextNode('You will get '));
-        var code = document.createElement('code'); code.textContent = host + '/' + v; link.appendChild(code);
+        var code = document.createElement('code');
+        code.textContent = pretty ? base + '/' + v : base + '/go.php?c=' + v;
+        link.appendChild(code);
       } else {
         link.textContent = 'Alias: 3–30 chars, letters / numbers / - / _ only.';
       }

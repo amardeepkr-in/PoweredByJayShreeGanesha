@@ -9,7 +9,7 @@ include __DIR__.'/includes/header.php';
   <h1>Powered by<br><span class="gold">Jay Shree Ganesha</span></h1>
   <div class="aboutgrid">
     <figure class="glass card3d" style="overflow:hidden;margin:0">
-      <img src="assets/img/ganesh-01-full.webp" srcset="assets/img/ganesh-01-card.webp 800w, assets/img/ganesh-01-full.webp 1600w" sizes="(max-width:760px) 100vw, 50vw" alt="Lord Ganesha, first form" loading="lazy">
+      <img src="assets/img/ganesh-01-full.webp" srcset="assets/img/ganesh-01-card.webp 800w, assets/img/ganesh-01-full.webp 1600w" sizes="(max-width:760px) 100vw, 50vw" width="1600" height="900" alt="Lord Ganesha, first form" loading="lazy" decoding="async">
       <figcaption class="cap" style="padding:14px 16px;font-weight:700">Form 1 · Shri Ganesh, Pratham Pujya</figcaption>
     </figure>
     <div>
@@ -19,7 +19,7 @@ include __DIR__.'/includes/header.php';
       </blockquote>
       <p class="muted">Ganesha is the remover of obstacles and the lord of beginnings. This site pairs a free URL shortener with a gallery of twelve Ganesha forms in 3D, because a short link deserves a blessing.</p>
       <p class="muted">Built in plain PHP + SQLite so it runs anywhere, including free InfinityFree hosting. No framework, no build step. Upload <code>htdocs</code> and it works.</p>
-      <h3>What you can do</h3>
+      <h2 class="subhead">What you can do</h2>
       <ul class="checklist">
         <li>Shorten a link, with an optional custom alias</li>
         <li>Drag and rotate all 12 Ganesha forms in 3D</li>

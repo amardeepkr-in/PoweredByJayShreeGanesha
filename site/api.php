@@ -2,6 +2,7 @@
 require_once __DIR__.'/config.php'; require_once __DIR__.'/includes/db.php'; maybe_force_https();
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: no-referrer');
 header('Cache-Control: no-store');
 function out($ok, $data, $status = 200){
   http_response_code($ok ? 200 : $status);

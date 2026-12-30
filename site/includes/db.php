@@ -6,7 +6,7 @@ function db(){
   if(!is_dir($dir)) mkdir($dir, 0775, true);
   $pdo = new PDO('sqlite:'.DB_PATH);
   $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-  $pdo->exec("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;");
+  $pdo->exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;");
   $pdo->exec("CREATE TABLE IF NOT EXISTS links(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     code TEXT UNIQUE NOT NULL COLLATE NOCASE,
@@ -48,6 +48,8 @@ function db(){
   
   $pdo->exec("CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT)");
   $pdo->exec("CREATE TABLE IF NOT EXISTS rate_hits(ip TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0)");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS login_attempts(ip TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0)");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_clicks_referer ON clicks_log(referer)");
   return $pdo;
 }
 function setting($k,$d=''){
@@ -66,12 +68,12 @@ function effective_host(){
 function base_url(){
   // Canonical host wins when configured (pbjsg.freedev.app); Host header is only a dev fallback.
   // Override with SITE_HOST env var for local/staging so test links don't point at production.
+  $https = (defined('FORCE_HTTPS') && FORCE_HTTPS) || (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS']!=='off');
+  $s = $https ? 'https://' : 'http://';
   $host = effective_host();
   if($host !== ''){
-    $s = (defined('FORCE_HTTPS') && FORCE_HTTPS) ? 'https://' : ((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS']!=='off') ? 'https://' : 'http://');
     return $s . $host . BASE_PATH;
   }
-  $s = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS']!=='off') ? 'https://' : 'http://';
   return $s . ($_SERVER['HTTP_HOST'] ?? 'localhost') . BASE_PATH;
 }
 function maybe_force_https(){
@@ -137,6 +139,7 @@ function detect_ad_kind($url){
 // Accept http/https URLs only. Returns the trimmed URL or ''.
 function safe_http_url($u){
   $u = trim((string)$u);
+  $u = preg_replace('/[\x00-\x1F\x7F]/', '', $u);
   return preg_match('#^https?://#i', $u) ? substr($u, 0, 2000) : '';
 }
 
@@ -179,6 +182,7 @@ function prune_caches(){
 }
 function ensure_session(){
   if(session_status() === PHP_SESSION_NONE){
+    ini_set('session.use_strict_mode', '1');
     ini_set('session.cookie_httponly', '1');
     ini_set('session.cookie_samesite', 'Lax');
     if(isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ini_set('session.cookie_secure', '1');

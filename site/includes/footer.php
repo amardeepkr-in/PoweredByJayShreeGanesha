@@ -16,7 +16,7 @@
         <a href="admin/">Admin</a>
       </nav>
     </div>
-    <p class="small muted footer-base">© <?= date('Y') ?> <?= e(SITE_NAME) ?> · <a href="https://pbjsg.freedev.app/sitemap.xml">Sitemap</a></p>
+    <p class="small muted footer-base">© <?= date('Y') ?> <?= e(SITE_NAME) ?> · <a href="<?= e(base_url()) ?>/sitemap.xml">Sitemap</a></p>
   </div>
 </footer>
 <?php $vJs = @filemtime(__DIR__.'/../assets/js/app.js') ?: 1; ?>

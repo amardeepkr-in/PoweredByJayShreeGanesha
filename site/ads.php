@@ -96,16 +96,16 @@ function render_ad($a){
   $safeTitle = htmlspecialchars($title !== '' ? $title : 'Advertisement', ENT_QUOTES, 'UTF-8');
   $inner = '';
   if($kind === 'video'){
-    $inner = '<video src="'.$safeMedia.'" controls playsinline preload="metadata" style="max-width:100%;height:auto" onerror="this.closest(\'.ad-creative\')?.classList.add(\'media-failed\');this.remove()">'.$safeTitle.'</video>';
+    $inner = '<video src="'.$safeMedia.'" width="1280" height="720" controls playsinline preload="metadata">'.$safeTitle.'</video>';
   } else {
-    $inner = '<img src="'.$safeMedia.'" alt="'.$safeTitle.'" loading="lazy" style="max-width:100%;height:auto" onerror="this.closest(\'.ad-creative\')?.classList.add(\'media-failed\');this.remove()">';
+    $inner = '<img src="'.$safeMedia.'" alt="'.$safeTitle.'" width="1200" height="630" loading="lazy" decoding="async">';
   }
   if($primary !== ''){
     $safeLink = htmlspecialchars($primary, ENT_QUOTES, 'UTF-8');
     echo '<a class="ad-creative" href="'.$safeLink.'" target="_blank" rel="noopener sponsored">'.$inner
       .'<span class="ad-fallback" hidden><strong>'.$safeTitle.'</strong><span class="ad-link-url">'.$safeLink.'</span></span></a>';
   } else {
-    echo $inner;
+    echo '<div class="ad-creative">'.$inner.'<span class="ad-fallback" hidden><strong>'.$safeTitle.'</strong></span></div>';
   }
   // Extra click targets: listed under the ad so every link admin added shows.
   if(count($targets) > 1){
@@ -118,6 +118,7 @@ function render_ad($a){
 }
 ?>
 <section class="pagehead"><div class="wrap">
+  <h1 class="sr-only">Advertise with <?= e(SITE_NAME) ?></h1>
   <?php if(!$ads): ?>
     <div class="empty-state">
       <p>No ads configured yet. Add some in <a href="admin/">Admin → Ads</a> and they will appear here in order.</p>

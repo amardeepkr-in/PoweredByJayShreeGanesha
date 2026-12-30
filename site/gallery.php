@@ -12,7 +12,7 @@ $names=[
 <section class="pagehead"><div class="wrap">
   <p class="kicker">3D Darshan</p>
   <h1>Twelve forms, in 3D</h1>
-  <p class="lede">Twelve Ganesha forms, each as a 3D card you can <strong>drag to rotate</strong>. Click any model to download it. Works on phones and desktops.</p>
+  <p class="lede">Twelve Ganesha forms, each as a 3D card you can <strong>drag to rotate</strong>, or focus and turn with the arrow keys. Download any GLB below. Works on phones and desktops.</p>
   <div class="gallery-tools">
     <input type="search" id="gSearch" placeholder="Search forms… e.g. Vinayaka" aria-label="Search Ganesha forms">
     <button class="chip" type="button" data-filter="all" aria-pressed="true">All 12</button>
@@ -25,11 +25,11 @@ $names=[
   <?php for($i=1;$i<=12;$i++): $n=str_pad($i,2,'0',STR_PAD_LEFT); ?>
     <article class="gcard" id="form-<?= $i ?>" data-name="<?= e($names[$i]) ?>" data-num="<?= $i ?>">
       <div class="stage">
-        <canvas class="glbcanvas" data-src="assets/models/ganesh-<?= $n ?>.glb" data-fallback="assets/img/ganesh-<?= $n ?>-card.webp" width="360" height="240" aria-label="<?= e($names[$i]) ?>"></canvas>
+        <canvas class="glbcanvas" data-src="assets/models/ganesh-<?= $n ?>.glb" data-fallback="assets/img/ganesh-<?= $n ?>-card.webp" width="360" height="240" tabindex="0" role="img" aria-label="<?= e($names[$i]) ?> 3D model. Drag or use arrow keys to rotate."></canvas>
         <span class="grabhint">Drag to rotate</span>
       </div>
       <div class="body"><span class="pill">Form <?= $i ?> / 12</span>
-      <h3><?= htmlspecialchars($names[$i]) ?></h3>
+      <h2 class="gcard-title"><?= htmlspecialchars($names[$i]) ?></h2>
       <p class="muted small">3D GLB model · Auto-rotating · <a href="assets/models/ganesh-<?= $n ?>.glb" target="_blank" rel="noopener">Download GLB</a></p></div>
     </article>
   <?php endfor; ?>

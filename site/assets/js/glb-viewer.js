@@ -4,10 +4,14 @@ import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
 (function () {
   var canvases = document.querySelectorAll('.glbcanvas');
   if (!canvases.length) return;
+  var motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   function showFallback(canvas, src) {
     var img = document.createElement('img');
     img.src = src;
+    img.width = 360;
+    img.height = 240;
+    img.decoding = 'async';
     img.alt = canvas.getAttribute('aria-label') || 'Ganesha form';
     img.style.width = '100%';
     img.style.height = '100%';
@@ -61,14 +65,18 @@ import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
     scene.add(dir);
 
     function size() {
-      var w = Math.max(1, canvas.clientWidth);
-      var h = Math.max(1, canvas.clientHeight);
+      var w = canvas.clientWidth;
+      var h = canvas.clientHeight;
+      if (w < 2 || h < 2) return;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     }
     size();
     window.addEventListener('resize', size);
+    if ('ResizeObserver' in window) {
+      new ResizeObserver(size).observe(canvas);
+    }
 
     var root = null;
     var loader = new GLTFLoader();
@@ -82,40 +90,63 @@ import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
       root.position.sub(center.multiplyScalar(scale));
       root.position.y += 0.8;
       scene.add(root);
+      start();
     }, undefined, function (err) {
       console.error('GLB load failed:', src, err);
       if (fallback) showFallback(canvas, fallback);
     });
 
     var t = 0;
-    var userRot = 0; // drag offset, added on top of the auto-rotation
+    var userRot = 0; // drag/keyboard offset, added on top of the auto-rotation
     var dragging = false;
     var lastX = 0;
     var running = true;
     var rafId = null;
+    var reduceMotion = motionQuery.matches;
+    function wantsLoop() {
+      return running && !document.hidden && (!reduceMotion || dragging);
+    }
     function frame() {
-      if (!running || document.hidden) { rafId = null; return; }
-      if (!dragging) t += 0.01;
+      rafId = null;
+      if (!running || document.hidden) return;
+      if (!dragging && !reduceMotion) t += 0.01;
       if (root) root.rotation.y = t * 0.6 + userRot;
       renderer.render(scene, camera);
-      if (running && !document.hidden) rafId = requestAnimationFrame(frame);
+      if (wantsLoop()) rafId = requestAnimationFrame(frame);
     }
+    function start() {
+      if (rafId === null && running && !document.hidden) rafId = requestAnimationFrame(frame);
+    }
+    function stop() { if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; } }
+
     // Drag to rotate: pointer-captured, works with mouse, pen and touch.
     canvas.addEventListener('pointerdown', function (e) {
       dragging = true; lastX = e.clientX;
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      try { canvas.focus({ preventScroll: true }); } catch (err) {}
+      start();
     });
     canvas.addEventListener('pointermove', function (e) {
       if (!dragging) return;
       userRot += (e.clientX - lastX) * 0.012;
       lastX = e.clientX;
+      start();
     });
-    function endDrag() { dragging = false; }
+    function endDrag() { dragging = false; start(); }
     canvas.addEventListener('pointerup', endDrag);
     canvas.addEventListener('pointercancel', endDrag);
     canvas.addEventListener('pointerleave', function () { if (dragging) endDrag(); });
-    function start() { if (rafId === null && running && !document.hidden) rafId = requestAnimationFrame(frame); }
-    function stop() { if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; } }
+    // Keyboard rotation: arrow keys turn the model, Home resets the view.
+    canvas.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft') { userRot -= 0.18; e.preventDefault(); start(); }
+      else if (e.key === 'ArrowRight') { userRot += 0.18; e.preventDefault(); start(); }
+      else if (e.key === 'Home') { userRot = 0; t = 0; e.preventDefault(); start(); }
+    });
+    if (motionQuery.addEventListener) {
+      motionQuery.addEventListener('change', function (e) { reduceMotion = e.matches; start(); });
+    } else if (motionQuery.addListener) {
+      motionQuery.addListener(function (e) { reduceMotion = e.matches; start(); });
+    }
     start();
 
     // Stop rendering when canvas leaves viewport or tab is hidden to save GPU/CPU.

@@ -6,8 +6,8 @@ $jsonLd = [
   '@context' => 'https://schema.org',
   '@type' => 'Organization',
   'name' => SITE_NAME,
-  'url' => 'https://pbjsg.freedev.app/',
-  'logo' => 'https://pbjsg.freedev.app/assets/img/ganesh-01-card.webp',
+  'url' => base_url().'/',
+  'logo' => base_url().'/assets/img/ganesh-01-card.webp',
   'description' => 'Free URL shortener wrapped in a 3D darshan gallery of twelve sacred Ganesha forms.',
 ];
 include __DIR__.'/includes/header.php';
@@ -22,12 +22,12 @@ try{ $r = db()->query("SELECT COUNT(*) AS n, COALESCE(SUM(clicks),0) AS c FROM l
     <p class="lede">Paste a long link and get a short one with an optional custom alias and click counts. No account needed. Below: twelve Ganesha forms in 3D.</p>
 
     <div class="glass shortbox card3d">
-      <form id="shortenForm" method="post" action="result.php">
+      <form id="shortenForm" method="post" action="result.php" data-pretty="<?= pretty_base() ? '1' : '0' ?>">
         <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
         <label for="longUrl">Paste your long URL</label>
         <div class="inputrow">
-          <input type="url" id="longUrl" name="url" required placeholder="https://example.com/very-long-link…" autocomplete="off">
-          <label class="skip" for="alias">Custom alias (optional)</label><input type="text" id="alias" name="alias" placeholder="Custom alias (optional)" maxlength="30" style="max-width:210px">
+          <input type="url" id="longUrl" name="url" required placeholder="https://example.com/very-long-link…" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <label class="skip" for="alias">Custom alias (optional)</label><input type="text" id="alias" name="alias" class="alias-input" placeholder="Alias… e.g. my-link" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" pattern="[A-Za-z0-9_-]{3,30}" title="3–30 letters, numbers, - or _">
           <button class="btn" type="submit">Shorten</button>
         </div>
         <div class="preview" id="aliasPreview" aria-live="polite"></div>

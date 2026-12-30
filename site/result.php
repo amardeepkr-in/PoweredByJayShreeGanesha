@@ -38,7 +38,7 @@ include __DIR__.'/includes/header.php';
   <?php if($ok): ?>
     <div class="result">Blessed and shortened:<br><code><?= e($short) ?></code>
     <p class="small muted">Destination: <?= e($long) ?></p>
-    <p><button class="btn small" type="button" data-copy="<?= e($short) ?>">Copy</button>
+    <p><button class="btn small" type="button" data-copy="<?= e($short) ?>">Copy link</button>
     <a class="btn small ghost" href="<?= e($short) ?>" target="_blank" rel="noopener">Open ↗</a></p>
     <div class="share-row">
       <?php $shareText = 'Blessed short link: '.$short; ?>

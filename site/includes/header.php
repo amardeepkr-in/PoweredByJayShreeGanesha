@@ -3,7 +3,7 @@
 $script = basename($_SERVER['SCRIPT_NAME'] ?? 'index.php');
 $canonPath = $pageCanonical ?? ($script === 'index.php' ? '/' : '/'.$script);
 $canonHost = effective_host() !== '' ? effective_host() : 'pbjsg.freedev.app';
-$canonScheme = (defined('FORCE_HTTPS') && FORCE_HTTPS) ? 'https://' : 'http://';
+$canonScheme = (defined('FORCE_HTTPS') && FORCE_HTTPS) ? 'https://' : ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://');
 $canonical = $canonScheme.$canonHost.$canonPath;
 // Cache-bust CSS/JS by mtime so the 7-day static cache never serves stale assets after a deploy.
 $vCss = @filemtime(__DIR__.'/../assets/css/style.css') ?: 1;
@@ -15,7 +15,8 @@ $vCss = @filemtime(__DIR__.'/../assets/css/style.css') ?: 1;
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($pageTitle ?? SITE_NAME) ?></title>
 <meta name="description" content="<?= e($pageDesc ?? 'Powered by Jay Shree Ganesha: free URL shortener with a 3D darshan gallery and ads.') ?>">
-<meta name="theme-color" content="#12081F">
+<meta name="theme-color" content="#160B28">
+<meta name="color-scheme" content="dark">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="icon" type="image/webp" href="assets/img/ganesh-01-thumb.webp">
 <link rel="apple-touch-icon" href="assets/img/ganesh-01-thumb.webp">
@@ -44,7 +45,7 @@ if(!isset($jsonLd)){
   ];
 }
 ?>
-<script type="application/ld+json"><?= json_encode($jsonLd, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) ?></script>
+<script type="application/ld+json"><?= json_encode($jsonLd, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG) ?></script>
 <link rel="stylesheet" href="assets/css/style.css?v=<?= (int)$vCss ?>">
 </head>
 <body>

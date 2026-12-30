@@ -6,7 +6,9 @@ header('X-Frame-Options: DENY');
 header('Referrer-Policy: no-referrer');
 header('Cache-Control: no-store');
 $existing = setting('admin_pass_hash','');
-$locked = $existing !== '' && strpos($existing,'CHANGE_ME')===false;
+$configHash = defined('ADMIN_PASS_HASH') ? ADMIN_PASS_HASH : '';
+$configReal = $configHash !== '' && strpos($configHash,'CHANGE_ME')===false && strlen($configHash)>=20;
+$locked = ($existing !== '' && strpos($existing,'CHANGE_ME')===false) || $configReal;
 $msg=''; $err='';
 $tok = csrf_token();
 if($locked){
@@ -22,7 +24,7 @@ if($locked){
   }
 }
 ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#12081F"><meta name="robots" content="noindex">
+<meta name="theme-color" content="#160B28"><meta name="color-scheme" content="dark"><meta name="robots" content="noindex">
 <title>Install: PoweredByJayShreeGanesha</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/css/style.css?v=<?= (int)(@filemtime(__DIR__.'/assets/css/style.css') ?: 1) ?>"></head><body>
@@ -31,7 +33,7 @@ if($locked){
   <p class="hero-badge">One-time setup</p>
   <h1>Set the <span class="gold">admin password</span></h1>
   <p class="muted">This page locks itself the moment a password is saved. Then delete <code>install.php</code> from the server.</p>
-<?php if($msg) echo '<div class="ok">'.e($msg).'</div>'; if($err) echo '<div class="err">'.e($err).'</div>'; ?>
+<?php if($msg) echo '<div class="ok" role="status">'.e($msg).'</div>'; if($err) echo '<div class="err" role="alert">'.e($err).'</div>'; ?>
 <?php if(!$locked): ?>
 <form method="post"><input type="hidden" name="csrf" value="<?= e($tok) ?>">
 <label for="pass">New admin password (min 10)</label><input type="password" id="pass" name="pass" required minlength="10" autocomplete="new-password">

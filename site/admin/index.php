@@ -11,7 +11,9 @@ $hash = $stored !== '' ? $stored : ADMIN_PASS_HASH;
 $isHashReal = $hash && strpos($hash,'CHANGE_ME')===false && strlen($hash)>=20;
 $msg=''; $err='';
 $checkPass = function($p) use ($isHashReal, $hash){
-  return $isHashReal ? password_verify($p, $hash) : hash_equals(ADMIN_DEFAULT_PASS, $p);
+  if($p === '') return false;
+  if($isHashReal) return password_verify($p, $hash);
+  return ADMIN_DEFAULT_PASS !== '' && hash_equals(ADMIN_DEFAULT_PASS, $p);
 };
 
 if(!empty($_SESSION['admin'])){
@@ -28,8 +30,8 @@ if(!empty($_SESSION['admin'])){
         $kindList = array_values(array_unique(array_map('trim', explode("\n", post_str('ad_kind')))));
         $linkList = parse_ad_links(post_str('ad_link_url'));
         $linkExtra = parse_ad_links(post_str('ad_link_urls'));
-        $titleList = array_values(array_unique(array_map('trim', explode("\n", post_str('ad_title')))));
-        $htmlList = array_values(array_unique(array_filter(array_map('trim', explode("\n", post_str('ad_html'))))));
+        $titleList = array_map('trim', explode("\n", post_str('ad_title')));
+        $htmlList = array_values(array_filter(array_map('trim', explode("\n", post_str('ad_html')))));
         $added = 0; $failed = 0; $failedMsg = '';
         // HTML-only batches iterate over htmlList: those items are HTML, never media.
         $isHtmlBatch = $mediaList === [];
@@ -37,8 +39,8 @@ if(!empty($_SESSION['admin'])){
         foreach($all as $i => $mediaRaw){
           $media = ($isHtmlBatch || $mediaRaw === null) ? '' : safe_http_url($mediaRaw);
           $kind = $kindList[$i] ?? ($kindList[0] ?? 'auto');
-          $title = $titleList[$i] ?? ($titleList[0] ?? '');
-          $html = $htmlList[$i] ?? ($htmlList[0] ?? '');
+          $title = substr($titleList[$i] ?? ($titleList[0] ?? ''), 0, 200);
+          $html = substr($htmlList[$i] ?? ($htmlList[0] ?? ''), 0, 20000);
           $detected = $media !== '' ? detect_ad_kind($media) : '';
           if($media !== '' && $detected !== '') $kind = $detected;
           elseif($kind === 'auto') $kind = ($media !== '' && $detected === '') ? 'image' : 'html';
@@ -122,6 +124,7 @@ if(!empty($_SESSION['admin'])){
   ?>
   <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; media-src 'self' https:; connect-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; form-action 'self'">
+  <meta name="theme-color" content="#160B28"><meta name="color-scheme" content="dark">
   <title>Admin: <?= e(SITE_NAME) ?></title><link rel="stylesheet" href="../assets/css/style.css?v=<?= (int)(@filemtime(__DIR__.'/../assets/css/style.css') ?: 1) ?>"></head><body>
   <div class="adminwrap">
     <div class="admin-head">
@@ -139,7 +142,7 @@ if(!empty($_SESSION['admin'])){
         </div>
       </div>
     </div>
-    <?php if($msg) echo '<div class="ok">'.e($msg).'</div>'; if($err) echo '<div class="err">'.e($err).'</div>'; ?>
+    <?php if($msg) echo '<div class="ok" role="status">'.e($msg).'</div>'; if($err) echo '<div class="err" role="alert">'.e($err).'</div>'; ?>
     <div class="admingrid">
       <div class="adminstat"><b><?= number_format((int)$totalLinks) ?></b><span>links shortened</span></div>
       <div class="adminstat"><b><?= number_format((int)$totalClicks) ?></b><span>total clicks</span></div>
@@ -168,31 +171,31 @@ if(!empty($_SESSION['admin'])){
     </div>
 
     <h2>Top links</h2>
-    <div class="tablewrap"><table><thead><tr><th>Code</th><th>Clicks</th><th>URL</th></tr></thead><tbody>
+    <div class="tablewrap"><table><thead><tr><th scope="col">Code</th><th scope="col">Clicks</th><th scope="col">URL</th></tr></thead><tbody>
     <?php if(!$top): ?><tr><td colspan="3" class="muted">No links yet.</td></tr><?php endif; ?>
-    <?php foreach($top as $t): ?><tr><td><code><?= e($t['code']) ?></code></td><td><?= (int)$t['clicks'] ?></td><td class="small"><?= e(truncate_str($t['long_url'], 80)) ?></td></tr><?php endforeach; ?>
+    <?php foreach($top as $t): ?><tr><td><code><?= e($t['code']) ?></code></td><td class="num"><?= (int)$t['clicks'] ?></td><td class="small"><?= e(truncate_str($t['long_url'], 80)) ?></td></tr><?php endforeach; ?>
     </tbody></table></div>
 
     <h2>All links</h2>
     <form method="get" class="search-row">
       <label class="skip" for="q">Search links</label>
-      <input type="text" id="q" name="q" value="<?= e($q) ?>" placeholder="Search code or destination URL…">
+      <input type="text" id="q" name="q" value="<?= e($q) ?>" placeholder="Search code or destination URL…" autocomplete="off" spellcheck="false">
       <button class="btn small" type="submit">Search</button>
       <?php if($q !== ''): ?><a class="btn small ghost" href="index.php">Clear</a><?php endif; ?>
     </form>
     <p class="small muted">Showing <?= $totalLinks ? ($off + 1) : 0 ?>–<?= min($off + $per, $totalLinks) ?> of <?= number_format($totalLinks) ?> links (page <?= $page ?>/<?= $pages ?>)</p>
-    <div class="tablewrap"><table><thead><tr><th>Short</th><th>Clicks</th><th>Destination</th><th>Created (UTC)</th><th></th></tr></thead><tbody>
+    <div class="tablewrap"><table><thead><tr><th scope="col">Short</th><th scope="col">Clicks</th><th scope="col">Destination</th><th scope="col">Created (UTC)</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>
     <?php if(!$links): ?><tr><td colspan="5" class="muted">No links match.</td></tr><?php endif; ?>
     <?php foreach($links as $l): ?><tr>
       <td><a href="../go.php?c=<?= urlencode($l['code']) ?>" target="_blank" rel="noopener">/<?= e($l['code']) ?></a></td>
-      <td><?= (int)$l['clicks'] ?></td><td class="small"><?= e(truncate_str($l['long_url'], 90)) ?></td><td class="small"><?= e($l['created_at']) ?></td>
+      <td class="num"><?= (int)$l['clicks'] ?></td><td class="small"><?= e(truncate_str($l['long_url'], 90)) ?></td><td class="small"><?= e($l['created_at']) ?></td>
       <td><form method="post" data-confirm="Delete this link?"><input type="hidden" name="csrf" value="<?= e($tok) ?>"><input type="hidden" name="action" value="delete"><input type="hidden" name="code" value="<?= e($l['code']) ?>"><button class="btn small ghost" type="submit">Delete</button></form></td>
     </tr><?php endforeach; ?>
     </tbody></table></div>
     <p><?php if($page > 1): ?><a class="btn small ghost" href="?page=<?= $page - 1 ?><?= $qUrl ?>">← Prev</a> <?php endif; ?><?php if($page < $pages): ?><a class="btn small ghost" href="?page=<?= $page + 1 ?><?= $qUrl ?>">Next →</a><?php endif; ?></p>
 
     <h2>Recent clicks</h2>
-    <div class="tablewrap"><table><thead><tr><th>Code</th><th>IP</th><th>Time (UTC)</th><th>Referer</th></tr></thead><tbody>
+    <div class="tablewrap"><table><thead><tr><th scope="col">Code</th><th scope="col">IP</th><th scope="col">Time (UTC)</th><th scope="col">Referer</th></tr></thead><tbody>
     <?php if(!$recent): ?><tr><td colspan="4" class="muted">No clicks logged yet.</td></tr><?php endif; ?>
     <?php foreach($recent as $r): ?><tr><td><?= e($r['code']) ?></td><td><?= e($r['ip']) ?></td><td class="small"><?= e($r['created_at']) ?></td><td class="small"><?= e($r['referer'] ?? '') ?></td></tr><?php endforeach; ?>
     </tbody></table></div>
@@ -209,47 +212,48 @@ if(!empty($_SESSION['admin'])){
           <form method="post" class="inline-form" data-confirm="Delete this ad?"><input type="hidden" name="csrf" value="<?= e($tok) ?>"><input type="hidden" name="action" value="ad_delete"><input type="hidden" name="ad_id" value="<?= (int)$ad['id'] ?>"><button class="btn small ghost" type="submit">Delete</button></form>
         </div>
       </div>
-      <form method="post" style="margin-top:10px"><input type="hidden" name="csrf" value="<?= e($tok) ?>"><input type="hidden" name="action" value="ad_update"><input type="hidden" name="ad_id" value="<?= (int)$ad['id'] ?>">
-        <label>Kind (auto-detect from media URL when set to auto)</label>
-        <select name="ad_kind">
+      <?php $aid = (int)$ad['id']; ?>
+      <form method="post" style="margin-top:10px"><input type="hidden" name="csrf" value="<?= e($tok) ?>"><input type="hidden" name="action" value="ad_update"><input type="hidden" name="ad_id" value="<?= $aid ?>">
+        <label for="ad-kind-<?= $aid ?>">Kind (auto-detect from media URL when set to auto)</label>
+        <select id="ad-kind-<?= $aid ?>" name="ad_kind">
           <option value="auto" <?= ($ad['kind'] ?? '')==='auto' ? 'selected' : '' ?>>auto (detect from URL)</option>
           <?php foreach(['html','video','image'] as $k): ?>
             <option value="<?= e($k) ?>" <?= ($ad['kind'] ?? 'html')===$k?'selected':'' ?>><?= e($k) ?></option>
           <?php endforeach; ?>
         </select>
-        <label>Media URL (video/image/banner/poster)</label>
-        <input type="url" name="ad_media_url" value="<?= e($ad['media_url'] ?? '') ?>" placeholder="https://example.com/media.mp4">
-        <label>Click URL (optional, first target)</label>
-        <input type="url" name="ad_link_url" value="<?= e($ad['link_url'] ?? '') ?>" placeholder="https://example.com/landing">
-        <label>More click URLs (one per line, comma or space separated; every link shows on the Ads page)</label>
-        <textarea name="ad_link_urls" rows="2" placeholder="https://example.com/landing&#10;https://example.com/offer"> <?= $ad['link_urls'] ? e(implode("\n", array_filter(json_decode((string)$ad['link_urls'], true) ?: [], 'is_string'))) : '' ?> </textarea>
-        <label>Title (optional)</label>
-        <input type="text" name="ad_title" value="<?= e($ad['title'] ?? '') ?>" placeholder="Ad title">
-        <label>Raw HTML (used when kind=html)</label>
-        <textarea name="ad_html" rows="3"><?= e($ad['html'] ?? '') ?></textarea>
+        <label for="ad-media-<?= $aid ?>">Media URL (video/image/banner/poster)</label>
+        <input type="url" id="ad-media-<?= $aid ?>" name="ad_media_url" value="<?= e($ad['media_url'] ?? '') ?>" placeholder="https://example.com/media.mp4">
+        <label for="ad-link-<?= $aid ?>">Click URL (optional, first target)</label>
+        <input type="url" id="ad-link-<?= $aid ?>" name="ad_link_url" value="<?= e($ad['link_url'] ?? '') ?>" placeholder="https://example.com/landing">
+        <label for="ad-links-<?= $aid ?>">More click URLs (one per line, comma or space separated; every link shows on the Ads page)</label>
+        <textarea id="ad-links-<?= $aid ?>" name="ad_link_urls" rows="2" placeholder="https://example.com/landing&#10;https://example.com/offer"><?= $ad['link_urls'] ? e(implode("\n", array_filter(json_decode((string)$ad['link_urls'], true) ?: [], 'is_string'))) : '' ?></textarea>
+        <label for="ad-title-<?= $aid ?>">Title (optional)</label>
+        <input type="text" id="ad-title-<?= $aid ?>" name="ad_title" value="<?= e($ad['title'] ?? '') ?>" placeholder="Ad title">
+        <label for="ad-html-<?= $aid ?>">Raw HTML (used when kind=html)</label>
+        <textarea id="ad-html-<?= $aid ?>" name="ad_html" rows="3"><?= e($ad['html'] ?? '') ?></textarea>
         <p style="margin-top:8px"><button class="btn small" type="submit">Save changes</button></p></form>
     </div>
     <?php endforeach; ?>
     <div class="glass ad-card" style="margin-top:14px">
       <h3>Add new ad</h3>
       <form method="post"><input type="hidden" name="csrf" value="<?= e($tok) ?>"><input type="hidden" name="action" value="ad_add">
-        <label>Kind (auto-detect from media URL when set to auto)</label>
-        <select name="ad_kind">
+        <label for="new-ad-kind">Kind (auto-detect from media URL when set to auto)</label>
+        <select id="new-ad-kind" name="ad_kind">
           <option value="auto" selected>auto (detect from URL)</option>
           <?php foreach(['html','video','image'] as $k): ?>
             <option value="<?= e($k) ?>"><?= e($k) ?></option>
           <?php endforeach; ?>
         </select>
-        <label>Media URL (video/image/banner/poster)</label>
-        <input type="url" name="ad_media_url" placeholder="https://example.com/media.mp4">
-        <label>Click URL (optional, first target)</label>
-        <input type="url" name="ad_link_url" placeholder="https://example.com/landing">
-        <label>More click URLs (one per line, comma or space separated)</label>
-        <textarea name="ad_link_urls" rows="2" placeholder="https://example.com/landing&#10;https://example.com/offer"></textarea>
-        <label>Title (optional)</label>
-        <input type="text" name="ad_title" placeholder="Ad title">
-        <label>Raw HTML (used when kind=html)</label>
-        <textarea name="ad_html" rows="4" placeholder="<strong>Advertisement</strong>: your banner here."></textarea>
+        <label for="new-ad-media">Media URL (video/image/banner/poster)</label>
+        <input type="url" id="new-ad-media" name="ad_media_url" placeholder="https://example.com/media.mp4">
+        <label for="new-ad-link">Click URL (optional, first target)</label>
+        <input type="url" id="new-ad-link" name="ad_link_url" placeholder="https://example.com/landing">
+        <label for="new-ad-links">More click URLs (one per line, comma or space separated)</label>
+        <textarea id="new-ad-links" name="ad_link_urls" rows="2" placeholder="https://example.com/landing&#10;https://example.com/offer"></textarea>
+        <label for="new-ad-title">Title (optional)</label>
+        <input type="text" id="new-ad-title" name="ad_title" placeholder="Ad title">
+        <label for="new-ad-html">Raw HTML (used when kind=html)</label>
+        <textarea id="new-ad-html" name="ad_html" rows="4" placeholder="<strong>Advertisement</strong>: your banner here."></textarea>
         <p style="margin-top:10px"><button class="btn small" type="submit">Add ad</button></p></form>
     </div>
     <div class="glass ad-card" style="margin-top:14px">
@@ -257,16 +261,16 @@ if(!empty($_SESSION['admin'])){
       <p class="small muted">One media URL per line creates one ad per line (kind auto-detected from each URL). Link URLs apply to every ad in the batch. Raw HTML can also be pasted, one ad per line.</p>
       <form method="post"><input type="hidden" name="csrf" value="<?= e($tok) ?>"><input type="hidden" name="action" value="ad_add">
         <input type="hidden" name="ad_kind" value="auto">
-        <label>Media URLs (one per line)</label>
-        <textarea name="ad_media_url" rows="4" placeholder="https://example.com/banner1.jpg&#10;https://example.com/promo.mp4"></textarea>
-        <label>Click URLs (one per line, comma or space separated)</label>
-        <textarea name="ad_link_url" rows="2" placeholder="https://example.com/landing&#10;https://example.com/offer"></textarea>
-        <label>More click URLs (optional)</label>
-        <textarea name="ad_link_urls" rows="2" placeholder="https://example.com/extra"></textarea>
-        <label>Title (optional, shared by the batch)</label>
-        <input type="text" name="ad_title" placeholder="Ad title">
-        <label>Raw HTML (one ad per line, optional)</label>
-        <textarea name="ad_html" rows="3" placeholder="<strong>Advertisement</strong>: banner one."></textarea>
+        <label for="batch-ad-media">Media URLs (one per line)</label>
+        <textarea id="batch-ad-media" name="ad_media_url" rows="4" placeholder="https://example.com/banner1.jpg&#10;https://example.com/promo.mp4"></textarea>
+        <label for="batch-ad-link">Click URLs (one per line, comma or space separated)</label>
+        <textarea id="batch-ad-link" name="ad_link_url" rows="2" placeholder="https://example.com/landing&#10;https://example.com/offer"></textarea>
+        <label for="batch-ad-links">More click URLs (optional)</label>
+        <textarea id="batch-ad-links" name="ad_link_urls" rows="2" placeholder="https://example.com/extra"></textarea>
+        <label for="batch-ad-title">Title (optional, shared by the batch)</label>
+        <input type="text" id="batch-ad-title" name="ad_title" placeholder="Ad title">
+        <label for="batch-ad-html">Raw HTML (one ad per line, optional)</label>
+        <textarea id="batch-ad-html" name="ad_html" rows="3" placeholder="<strong>Advertisement</strong>: banner one."></textarea>
         <p style="margin-top:10px"><button class="btn small" type="submit">Add all ads</button></p></form>
     </div>
   </div>
@@ -306,15 +310,16 @@ $tok = csrf_token();
 ?>
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; connect-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; form-action 'self'">
+<meta name="theme-color" content="#160B28"><meta name="color-scheme" content="dark">
 <title>Admin Login: <?= e(SITE_NAME) ?></title><link rel="stylesheet" href="../assets/css/style.css?v=<?= (int)(@filemtime(__DIR__.'/../assets/css/style.css') ?: 1) ?>"></head><body>
 <div class="auth-wrap">
   <div class="glass auth-card">
     <p class="hero-badge">Admin</p>
     <h1>Admin <span class="gold">login</span></h1>
-    <?php if($err) echo '<div class="err">'.e($err).'</div>'; ?>
-    <?php if(!$isHashReal) echo '<div class="err">No admin password is set yet. Run install.php once to create one, then delete that file.</div>'; ?>
+    <?php if($err) echo '<div class="err" role="alert">'.e($err).'</div>'; ?>
+    <?php if(!$isHashReal) echo '<div class="err" role="alert">No admin password is set yet. Run install.php once to create one, then delete that file.</div>'; ?>
     <form method="post"><input type="hidden" name="csrf" value="<?= e($tok) ?>">
-      <label for="user">Username</label><input type="text" id="user" name="user" required value="admin" autocomplete="username">
+      <label for="user">Username</label><input type="text" id="user" name="user" required value="admin" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false">
       <label for="pass">Password</label><input type="password" id="pass" name="pass" required autocomplete="current-password">
       <p class="section-actions"><button class="btn" type="submit" name="login" value="1">Login</button></p>
     </form>

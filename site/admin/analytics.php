@@ -8,6 +8,7 @@ if(empty($_SESSION['admin'])){
 }
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
+header('Referrer-Policy: no-referrer');
 header('Cache-Control: no-store');
 $pdo = db();
 
@@ -35,6 +36,7 @@ $daysActive = count($daily);
 ?>
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; media-src 'self' https:; connect-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; form-action 'self'">
+<meta name="theme-color" content="#160B28"><meta name="color-scheme" content="dark">
 <title>Analytics: <?= e(SITE_NAME) ?></title><link rel="stylesheet" href="../assets/css/style.css?v=<?= (int)(@filemtime(__DIR__.'/../assets/css/style.css') ?: 1) ?>"></head><body>
 <div class="adminwrap">
   <div class="admin-head">
@@ -65,26 +67,26 @@ $daysActive = count($daily);
   </div>
   <div class="chart-labels"><?php foreach($asc as $r): ?><i title="<?= e($r['day']) ?>"><?= e(substr($r['day'], 5)) ?></i><?php endforeach; ?></div>
   <?php endif; ?>
-  <div class="tablewrap"><table><thead><tr><th>Day (UTC)</th><th>Clicks</th></tr></thead><tbody>
+  <div class="tablewrap"><table><thead><tr><th scope="col">Day (UTC)</th><th scope="col">Clicks</th></tr></thead><tbody>
   <?php if(!$daily): ?><tr><td colspan="2" class="muted">No clicks yet.</td></tr><?php endif; ?>
   <?php foreach($daily as $r): ?>
-    <tr><td><?= e($r['day']) ?></td><td><?= (int)$r['n'] ?></td></tr>
+    <tr><td><?= e($r['day']) ?></td><td class="num"><?= (int)$r['n'] ?></td></tr>
   <?php endforeach; ?>
   </tbody></table></div>
 
   <h2>Top links</h2>
-  <div class="tablewrap"><table><thead><tr><th>Code</th><th>Clicks</th><th>Destination</th></tr></thead><tbody>
+  <div class="tablewrap"><table><thead><tr><th scope="col">Code</th><th scope="col">Clicks</th><th scope="col">Destination</th></tr></thead><tbody>
   <?php if(!$topLinks): ?><tr><td colspan="3" class="muted">No links yet.</td></tr><?php endif; ?>
   <?php foreach($topLinks as $r): ?>
-    <tr><td><a href="../go.php?c=<?= urlencode($r['code']) ?>" target="_blank" rel="noopener">/<?= e($r['code']) ?></a></td><td><?= (int)$r['clicks'] ?></td><td class="small"><?= e(truncate_str($r['long_url'], 90)) ?></td></tr>
+    <tr><td><a href="../go.php?c=<?= urlencode($r['code']) ?>" target="_blank" rel="noopener">/<?= e($r['code']) ?></a></td><td class="num"><?= (int)$r['clicks'] ?></td><td class="small"><?= e(truncate_str($r['long_url'], 90)) ?></td></tr>
   <?php endforeach; ?>
   </tbody></table></div>
 
   <h2>Top referrers</h2>
-  <div class="tablewrap"><table><thead><tr><th>Referer</th><th>Clicks</th></tr></thead><tbody>
+  <div class="tablewrap"><table><thead><tr><th scope="col">Referer</th><th scope="col">Clicks</th></tr></thead><tbody>
   <?php if(!$topRefs): ?><tr><td colspan="2" class="muted">No referrers logged.</td></tr><?php endif; ?>
   <?php foreach($topRefs as $r): ?>
-    <tr><td class="small"><?= e(truncate_str($r['referer'], 120)) ?></td><td><?= (int)$r['n'] ?></td></tr>
+    <tr><td class="small"><?= e(truncate_str($r['referer'], 120)) ?></td><td class="num"><?= (int)$r['n'] ?></td></tr>
   <?php endforeach; ?>
   </tbody></table></div>
 </div>
